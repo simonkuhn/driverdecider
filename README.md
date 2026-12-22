@@ -49,6 +49,8 @@ The car data lives in a Google Sheet, and anyone who can edit the sheet can chan
   name starts with `#` is not copied to the site or `data.js`.
 - An optional column named `Priced trim` says which version the KBB price is for (such as `LX, 4-door sedan`). It
   shows under the price as "Priced as ..." instead of under "More about this car".
+- An optional column named `Priced miles` gives the mileage that price is for (a number such as `139000`). It shows
+  on the same line: "Priced as LX, 4-door sedan, at about 139,000 miles".
 - Photos: paste a link in the Cards tab (Wikimedia Commons page, Google Drive file shared with anyone with the link,
   or an image URL). The workflow copies and resizes it into `site/img`. Blank keeps the current photo; a new card
   without one gets a plain gray picture.
