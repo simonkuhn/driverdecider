@@ -1,8 +1,8 @@
-"""Write site/driver-decider.xlsx: every model year the site shows, one row each, from site/data.js.
+"""Write site/driver-decider.xlsx and site/driver-decider.csv: every model year the site shows, one row each, from site/data.js.
 
 Run after tools/build_data.py (needs openpyxl). The page links to the file from its footer.
 """
-import json
+import csv, json
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
@@ -133,4 +133,9 @@ for line in [
 about.column_dimensions["A"].width = 110
 
 wb.save("site/driver-decider.xlsx")
+# the same table as CSV; the byte-order mark lets Excel read the UTF-8 (the pick star, en dashes)
+with open("site/driver-decider.csv", "w", encoding="utf-8-sig", newline="") as f:
+    w = csv.writer(f)
+    for row in ws.iter_rows(values_only=True):
+        w.writerow(["" if v is None else v for v in row])
 print(len(rows), "rows")

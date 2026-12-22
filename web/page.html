@@ -316,7 +316,8 @@ button { font: inherit; color: inherit; }
 
 .foot { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .84rem; display: grid; gap: 10px; }
 .foot p { margin: 0; max-width: 72ch; }
-.foot .dl { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+.foot .dl { color: var(--ink); font-weight: 600; }
+.foot .dl a { text-underline-offset: 3px; }
 .foot summary { cursor: pointer; font-weight: 600; color: var(--ink); }
 .foot ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; overflow-wrap: anywhere; }
 
@@ -512,7 +513,7 @@ dialog.detail::backdrop { background: rgb(8 10 12 / .62); }
   <footer class="foot">
     <p>Prices are Kelley Blue Book private-party values in Very Good condition for San Francisco, read in November 2026. The 5-year cost adds California sales tax and license fees, fuel at 12,000 miles a year, and repairs and maintenance at Bay Area shop rates. Insurance is a Geico quote for one driver and is not in the 5-year cost. Number for sale is a rough nationwide Autotrader count.</p>
     <p>My Picks and banished cars are kept in this browser only.</p>
-    <p><a class="dl" href="driver-decider.xlsx" download>Download every car as a spreadsheet (.xlsx)</a></p>
+    <p class="dl">Download the data set for this site <a href="driver-decider.xlsx" download>(xlsx)</a> or <a href="driver-decider.csv" download>(csv)</a></p>
     <details><summary>Photo credits</summary><ul id="credits"></ul></details>
   </footer>
 </div>
