@@ -591,9 +591,14 @@ for (const c of CARS) for (const r of c.rows) {
   r._ins5 = typeof i === "number" ? Math.round(5 * i) : null;
   r._withIns = r._ins5 != null && typeof t === "number" ? Math.round(t) + r._ins5 : null;
 }
-// Est. miles grows a little every day instead of jumping each January 1: 12,000 miles a year from January 1 of the model year,
-// to the nearest 1,000, the same as the sheet's formula. A specific car (asking price) keeps its odometer reading.
-for (const c of CARS) for (const r of c.rows) if (!r.asking) r["Est. miles"] = Math.round((Date.now() - new Date(r.Year, 0, 1)) / (365.25 * 864e5) * 12) * 1000;
+// Est. miles is the mileage Kelley Blue Book's price is for (sheet column "Priced miles"), so the price and the
+// mileage belong together. A row without that figure falls back to 12,000 miles a year from January 1 of the model
+// year, to the nearest 1,000. A specific car (asking price) keeps its odometer reading.
+for (const c of CARS) for (const r of c.rows) if (!r.asking) {
+  const pm = Number(r["Priced miles"]);
+  r._kbbMiles = pm > 0;
+  r["Est. miles"] = r._kbbMiles ? pm : Math.round((Date.now() - new Date(r.Year, 0, 1)) / (365.25 * 864e5) * 12) * 1000;
+}
 // the middle of your list: the median of every model year you haven't banished
 const typical = () => {
   const rows = CARS.flatMap((c) => c.rows.filter((r) => !banKey(c.id) && !banKey(c.id + "@" + r.Year)));
@@ -1156,11 +1161,12 @@ const ROW_FIELDS = (c, r) => {
   const y = r.Year, sale = r["Number for sale (Autotrader)"];
   return [
     ["Price", `<span class="big">${money(r["KBB private party $"])}</span> ${r.asking ? '<span class="src">Asking price</span>' + kbbRanges(r, c, y) : a(L.kbb(c, y), '<span class="src">KBB</span>')}` +
-      (r.asking ? "" : `<span class="kbbr">${r["Priced trim"] ? `Priced as <b class="pt">${esc(r["Priced trim"])}</b>, at` : "Priced at"} ${pricedMiles(r) ? `about <b class="pt">${num(pricedMiles(r))} miles</b>, KBB's typical mileage for this car` : `KBB's typical mileage for a ${r.Year}`}</span>`), priceTip(r)],
+      (r.asking ? "" : r._kbbMiles ? (r["Priced trim"] ? `<span class="kbbr">Priced as <b class="pt">${esc(r["Priced trim"])}</b></span>` : "")
+        : `<span class="kbbr">${r["Priced trim"] ? `Priced as <b class="pt">${esc(r["Priced trim"])}</b>, at` : "Priced at"} KBB's typical mileage for a ${r.Year}</span>`), priceTip(r)],
     ["5-year cost", `<span class="cost2">${money(r["5-year cost $"])}<span class="src">without insurance</span></span>` +
       `<span class="cost2">${r._withIns != null ? money(r._withIns) : "No quote yet"}<span class="src">with insurance</span></span>` + costBreak(r), costTip(r)],
     ["Insurance", typeof r["Annual insurance $"] === "number" ? money(r["Annual insurance $"]) + ' a year <span class="src">Geico</span>' : "No quote yet", INS_TIP],
-    ["Est. miles", num(r["Est. miles"]), milesTip(r)],
+    ["Est. miles", num(r["Est. miles"]) + (r._kbbMiles ? ' <span class="src">KBB typical</span>' : ""), milesTip(r)],
     ["MPG", `${r["Combined MPG"]} combined · ${money(r["Annual fuel $"])} a year`],
     ["Safety level", badge(r["Safety level (High/Med/Low)"], LEVEL[r["Safety level (High/Med/Low)"]]), TIPS.safety],
     ["NHTSA", r["NHTSA stars"] ? a(L.nhtsa(c, y), badge(r["NHTSA stars"], nhtsaCls(r["NHTSA stars"]))) : "—", TIPS.nhtsa],
@@ -1205,14 +1211,14 @@ const INS_TIP = "Geico online quote for San Francisco, per year (the 6-month pri
 // a specific car's asking price: show KBB's private-party ranges for that car under it
 const kbbRanges = (r, c, y) => (r.kbbRanges || []).length ? `<span class="kbbr">${a(L.kbb(c, y), "KBB private party")}, ${num(r["Est. miles"])} miles:` +
   r.kbbRanges.map(([k, lo, hi]) => `<span>${esc(k)} <b>${money(lo)}–${money(hi).slice(1)}</b></span>`).join("") + "</span>" : " " + a(L.kbb(c, y), '<span class="src">KBB value</span>');
-// optional sheet column "Priced miles": the mileage KBB's price is for
-const pricedMiles = (r) => { const n = Number(r["Priced miles"]); return n > 0 ? n : 0; };
-const milesTip = (r) => { if (r.asking) return `This car's odometer: about ${num(r["Est. miles"])} miles.`; return `Estimated at 12,000 miles a year since the start of ${r.Year}: about ${num(r["Est. miles"])} miles today. The price is not adjusted to this figure: Kelley Blue Book uses its own typical mileage${pricedMiles(r) ? ", about " + num(pricedMiles(r)) + " miles for this car" : " for the year"}.`; };
+const milesTip = (r) => r.asking ? `This car's odometer: about ${num(r["Est. miles"])} miles.`
+  : r._kbbMiles ? "The mileage Kelley Blue Book treats as typical for this car today, and the mileage the price above is for. " +
+    "KBB does not print this number: it is the mileage at which KBB gives this same price."
+  : `Estimated at 12,000 miles a year since the start of ${r.Year}: about ${num(r["Est. miles"])} miles today. The price is not adjusted to this figure: Kelley Blue Book uses its own typical mileage for the year.`;
 const priceTip = (r) => r.asking ? "The seller's asking price for this one car. The Kelley Blue Book ranges under it are for this car's mileage."
   : `Kelley Blue Book (KBB) private-party value for a car in Very Good condition in San Francisco${r["Priced trim"] ? ". The version priced is the " + r["Priced trim"] : ""}. ` +
-    (pricedMiles(r) ? `KBB prices it at the mileage it treats as typical for this car, about ${num(pricedMiles(r))} miles` : `KBB prices it at the mileage it treats as typical for a ${r.Year}`) +
-    ": a car with fewer miles is worth more, and one with more is worth less." +
-    (pricedMiles(r) ? " KBB does not print that mileage. The figure here is the mileage at which KBB gives this same price." : "");
+    (r._kbbMiles ? `KBB prices it at the mileage it treats as typical for this car, about ${num(r["Est. miles"])} miles (shown as Est. miles)` : `KBB prices it at the mileage it treats as typical for a ${r.Year}`) +
+    ": a car with fewer miles is worth more, and one with more is worth less.";
 // the sheet's Description line in plain words: no chassis or engine codes, no shorthand (the sheet text itself is
 // left alone, because cards are matched to rows by how it starts)
 const plainDesc = (d) => String(d || "")
