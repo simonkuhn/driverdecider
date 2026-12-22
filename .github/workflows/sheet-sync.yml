@@ -49,7 +49,6 @@ jobs:
             # exit code 2 = the sheet looked broken: nothing changed, the reason is in import-error.txt
             python3 tools/import_sheet.py "$RUNNER_TEMP/sheet.xlsx" || [ $? -eq 2 ]
           fi
-          if ! git diff --quiet -- site/data.js && [ -f tools/build_xlsx.py ]; then python3 tools/build_xlsx.py; fi
 
       - name: Publish
         if: steps.sheet.outputs.skip != '1'
