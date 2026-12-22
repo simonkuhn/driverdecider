@@ -14,7 +14,7 @@ from openpyxl.styles import Font, PatternFill, Alignment
 HELP = [
     "How the site follows this sheet",
     "",
-    "The site checks this sheet every 15 minutes and goes live with any change, usually within 5 minutes after that.",
+    "The site updates about two minutes after an edit (Driver Decider > Update site now does it at once), and checks the sheet once a day as a backup.",
     "If the sheet looks broken (a tab or column renamed or deleted, or most rows gone), the site keeps its last good version.",
     "",
     "Comparison tab: one row per model year (and trim). Keep the column names as they are.",
