@@ -23,8 +23,8 @@ def call(method, path, body=None):
 
 
 def line(g):
-    where = f'row {g["row"]}' if 'row' in g else f'card {g["card"]}'
-    return f'- **{g["car"]}** ({where}): {g["what"]}'
+    where = f' (row {g["row"]})' if 'row' in g else f' (card {g["card"]})' if 'card' in g else ''
+    return f'- **{g["car"]}**{where}: {g["what"]}'
 
 
 def main():

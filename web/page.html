@@ -571,13 +571,25 @@ const typical = () => {
   const rows = CARS.flatMap((c) => c.rows.filter((r) => !banKey(c.id) && !banKey(c.id + "@" + r.Year)));
   return { n: rows.length, ...Object.fromEntries(COST_PARTS.map(([k]) => [k, rows.length ? median(rows.map((r) => r["_" + k])) : 0])) };
 };
+// Rounding each part on its own can leave their sum a dollar off the 5-year cost, so the odd dollar goes to the
+// part that was rounded the furthest (only when the sheet's total is the sum of these parts to begin with).
+for (const c of CARS) for (const r of c.rows) {
+  const raw = COST_PARTS.map(([, , f]) => f(r)), tot = r["5-year cost $"];
+  let d = typeof tot === "number" ? Math.round(tot) - COST_PARTS.reduce((s, [k]) => s + r["_" + k], 0) : 0;
+  if (!d || Math.abs(d) > 2 || Math.abs(raw.reduce((x, y) => x + y, 0) - tot) > 1) continue;
+  const order = COST_PARTS.map(([k], i) => [k, raw[i] - r["_" + k]]).sort((x, y) => (d > 0 ? y[1] - x[1] : x[1] - y[1]));
+  for (let i = 0; d; i = (i + 1) % order.length) { r["_" + order[i][0]] += Math.sign(d); d -= Math.sign(d); }
+}
 const COST_VIEW = "b"; // "a": bar and amounts; "b": also how each part compares with the middle of your list
 // a number gets its unit; text such as "No rear seat" is shown as it is
 const unit = (v, u) => (typeof v === "number" ? v + " " + u : esc(v));
 const money = (n) => (typeof n === "number" ? "$" + Math.round(n).toLocaleString("en-US") : "—");
 const num = (n) => (typeof n === "number" ? n.toLocaleString("en-US") : "—");
 const range = (a, f = money) => { const lo = Math.min(...a), hi = Math.max(...a); return lo === hi ? f(lo) : f(lo) + "–" + f(hi).replace("$", "$"); };
-const yearsOf = (rows) => { const y = [...new Set(rows.map((r) => r.Year))].sort(); return y.length === 1 ? String(y[0]) : y[0] + "–" + y[y.length - 1]; };
+// "2013–2015", or "2013, 2015" when a year in between is missing (it was picked or banished on its own)
+const yearsOf = (rows) => { const y = [...new Set(rows.map((r) => r.Year))].sort(), runs = [];
+  for (const v of y) { const last = runs[runs.length - 1]; if (last && v === last[1] + 1) last[1] = v; else runs.push([v, v]); }
+  return runs.map(([a, b]) => (a === b ? String(a) : a + "–" + b)).join(", "); };
 
 // ---- saved choices (this browser only) ----
 const KEY = "driverdecider.v1";
@@ -586,16 +598,33 @@ let saved = { hl: ["impreza4", "impreza5", "corolla10", "corolla11"], ban: [] },
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && Array.isArray(s.hl) && Array.isArray(s.ban)) { saved = s; fresh = false; } } catch {}
 // a shared link carries the whole page in its address (?h=picks&x=banished&v=year...); it wins over this browser's saved state
 const Q = new URLSearchParams(location.search);
-// the page keeps its own state in the address too, so a reload of this browser's own view is not a shared one
-const coreQ = (q) => { const c = new URLSearchParams(q); c.delete("car"); c.delete("vi"); return c.toString(); };
-const ownQ = (() => { try { return localStorage.getItem(KEY + ".q"); } catch { return null; } })();
-const FROM_URL = [...Q.keys()].length > 0 && coreQ(Q) !== ownQ;
+const UIQ = { view: "v", sort: "s", max: "p", type: "t", drive: "d", fuel: "f", safe: "sf", rel: "r", cmp: "c", same: "o", costOpen: "b", fold: "fl" };
+// Only the page's own parameters make a shared view. Anything else in the address, such as a tracking tag an app
+// adds to a link (?fbclid=..., ?utm_source=...), is ignored, and so is the open car (car, vi).
+const QKEYS = [...Object.values(UIQ), "h", "x", "z"];
+const coreQ = (q) => { const c = new URLSearchParams(); for (const k of QKEYS) if (q.has(k)) c.set(k, q.get(k)); return c.toString(); };
+// The page keeps its own state in the address too. This browser remembers the addresses it wrote itself, so a reload,
+// a second tab, a bookmark or the address bar's suggestion of an older one opens this browser's own view, not a shared one.
+const ownQs = (() => { try {
+  const l = JSON.parse(localStorage.getItem(KEY + ".qs") || "[]"), one = localStorage.getItem(KEY + ".q");
+  return [...(Array.isArray(l) ? l : []), ...(one == null ? [] : [one])];
+} catch { return []; } })();
+const FROM_URL = coreQ(Q) !== "" && !ownQs.includes(coreQ(Q));
 const DEF_HL = ["impreza4", "impreza5", "corolla10", "corolla11"];
 const listQ = (k, d) => (Q.has(k) ? Q.get(k).split(",").filter(Boolean) : d);
 if (FROM_URL) { saved = { hl: listQ("h", DEF_HL), ban: listQ("x", []) }; fresh = false; }
 let viewing = FROM_URL; // a shared view stays out of this browser's saved state until Save
 const hadOwn = (() => { try { return !!localStorage.getItem(KEY); } catch { return false; } })();
-const save = () => { if (viewing) return; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
+// Picks and banishes made while looking at a shared view: a visitor with nothing saved yet keeps them (the view
+// becomes theirs); a visitor with their own saved list is told they are not saved until "Save as mine".
+const save = () => {
+  if (viewing) {
+    if (hadOwn) { $("shared").querySelector("span").textContent = "Your changes here are not saved yet. Save this view as yours?"; return; }
+    adopt(); return;
+  }
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
+};
+function adopt() { viewing = false; save(); saveUi(); saveClosed(); writeUrl(); $("shared").hidden = true; }
 const isHl = (id) => saved.hl.includes(id), isBan = (id) => saved.ban.includes(id);
 const modelOf = (key) => String(key).split("@")[0];
 // a year card counts as picked or banished when its year or its whole model is
@@ -654,11 +683,19 @@ const on = {}; GROUPS.forEach((g) => (on[g.id] = new Set()));
 const ui = { sort: "cost", max: "", type: "", drive: "", fuel: "", view: "model", safe: "", rel: "" };
 const UI_DEF = { ...ui };
 try { const u = JSON.parse(localStorage.getItem(KEY + ".ui") || "null"); if (u) { Object.assign(ui, u.ui || {}); for (const g of GROUPS) (u.on?.[g.id] || []).forEach((v) => on[g.id].add(v)); } } catch {}
-const UIQ = { view: "v", sort: "s", max: "p", type: "t", drive: "d", fuel: "f", safe: "sf", rel: "r", cmp: "c", same: "o", costOpen: "b", fold: "fl" };
 if (FROM_URL) {
   for (const k of Object.keys(ui)) delete ui[k];
   Object.assign(ui, UI_DEF);
   for (const [k, q] of Object.entries(UIQ)) if (Q.has(q)) ui[k] = ["same", "costOpen", "fold"].includes(k) ? Q.get(q) === "1" : Q.get(q);
+}
+// A value the page doesn't know (a mistyped link, or a saved choice whose option has since been renamed) falls back to the default
+{
+  const opts = (id) => [...$(id).options].map((o) => o.value);
+  if (!opts("sort").includes(ui.sort)) ui.sort = UI_DEF.sort;
+  if (!opts("max").includes(ui.max)) ui.max = UI_DEF.max;
+  if (!["model", "year"].includes(ui.view)) ui.view = UI_DEF.view;
+  if (!["cards", "table"].includes(ui.cmp)) delete ui.cmp;
+  for (const k of ["same", "costOpen", "fold"]) if (k in ui) ui[k] = !!ui[k];
 }
 const saveUi = () => { if (viewing) return; try { localStorage.setItem(KEY + ".ui", JSON.stringify({ ui, on: Object.fromEntries(GROUPS.map((g) => [g.id, [...on[g.id]]])) })); } catch {} };
 
@@ -801,10 +838,14 @@ function writeUrl() {
   if (saved.ban.length) q.set("x", saved.ban.join(","));
   const shut = Object.keys(closed).filter((k) => closed[k]);
   if (!same(shut, ["gone"])) q.set("z", shut.join(","));
-  if (dlg.open && dlg.dataset.car) { q.set("car", dlg.dataset.car); if (curVar[dlg.dataset.car]) q.set("vi", curVar[dlg.dataset.car]); }
+  if (dlg.open && dlg.dataset.car) { const c = CARS.find((x) => x.id === dlg.dataset.car), r = c && c.rows[curVar[c.id]]; q.set("car", dlg.dataset.car); if (r) q.set("vi", vid(r)); }
   const s = q.toString().replace(/%2C/g, ",").replace(/%40/g, "@");
-  try { history.replaceState(null, "", location.pathname + (s ? "?" + s : "") + location.hash); } catch {}
-  if (!viewing) try { localStorage.setItem(KEY + ".q", coreQ(q)); } catch {}
+  try { history.replaceState(history.state, "", location.pathname + (s ? "?" + s : "") + location.hash); } catch {}
+  if (!viewing) try {
+    const own = coreQ(q), l = ownQs.filter((x) => x !== own); l.push(own);
+    ownQs.splice(0, ownQs.length, ...l.slice(-60));
+    localStorage.setItem(KEY + ".qs", JSON.stringify(ownQs)); localStorage.setItem(KEY + ".q", own);
+  } catch {}
 }
 const isPick = (c) => c.rows.some((r) => r["Top pick"] === "Yes");
 function section(id, title, items, mode) {
@@ -832,8 +873,17 @@ function fillGrids() {
 }
 // a card per model, or (By year) a card per model and year
 function items() {
-  if (ui.view !== "year") return CARS.map((c) => ({ key: c.id, c, rows: c.rows }));
-  return CARS.flatMap((c) => [...new Set(c.rows.map((r) => r.Year))].map((y) => ({ key: c.id + "@" + y, c, year: y, rows: c.rows.filter((r) => r.Year === y) })));
+  const yearsIn = (c) => [...new Set(c.rows.map((r) => r.Year))];
+  const yearItem = (c, y) => ({ key: c.id + "@" + y, c, year: y, rows: c.rows.filter((r) => r.Year === y) });
+  if (ui.view === "year") return CARS.flatMap((c) => yearsIn(c).map((y) => yearItem(c, y)));
+  // By model: a year that was picked or banished on its own (in By year) gets its own card in My Picks or Banished,
+  // and the model's card keeps the other years
+  return CARS.flatMap((c) => {
+    if (isBan(c.id)) return [{ key: c.id, c, rows: c.rows }];
+    const own = yearsIn(c).filter((y) => isBan(c.id + "@" + y) || (!isHl(c.id) && isHl(c.id + "@" + y)));
+    const rest = c.rows.filter((r) => !own.includes(r.Year));
+    return [...(rest.length ? [{ key: c.id, c, rows: rest }] : []), ...own.map((y) => yearItem(c, y))];
+  });
 }
 function render() {
   setFold();
@@ -856,6 +906,9 @@ function render() {
   renderJump([["hl", "My Picks", hls], ["rest", hls.length ? "The rest" : "All cars", rest], ["gone", "Banished", gone]].filter((x) => x[2].length));
   const shown = hls.length + rest.length;
   $("empty").hidden = shown > 0;
+  // nothing to show: say whether the filters or the Banished list is the reason
+  $("empty").firstChild.textContent = anyFilter() || !gone.length ? "No cars match these filters. " : "Every car is in Banished. Expand Banished below to bring one back.";
+  $("clear2").hidden = !anyFilter() && gone.length > 0;
   $("count").innerHTML = shown + " of " + (all.length - gone.length) + (ui.view === "year" ? " model years" : " cars") + (anyFilter() ? ' · <button type="button" class="clear" data-clear>Clear filters</button>' : "");
 }
 function renderJump(list) {
@@ -892,11 +945,16 @@ document.addEventListener("click", (e) => {
 
 // ---- highlight / banish, with an Undo toast ----
 let undoFn = null, toastTimer = 0;
+const toastEl = $("toast"), toastT = $("toastT");
 function toast(text, fn) {
-  undoFn = fn; $("toastT").textContent = text; $("toast").hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => ($("toast").hidden = true), 5000);
+  // an open car detail covers the page and everything outside it can't be tapped, so the message moves inside it
+  const home = dlg.open ? dlg : document.body; if (toastEl.parentNode !== home) home.append(toastEl);
+  undoFn = fn; toastT.textContent = text; toastEl.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (toastEl.hidden = true), 5000);
 }
-$("undo").addEventListener("click", () => { if (undoFn) undoFn(); undoFn = null; $("toast").hidden = true; });
+$("undo").addEventListener("click", () => { if (undoFn) undoFn(); undoFn = null; toastEl.hidden = true; if (dlg.open) reopenDetail(); });
+// Undo puts My Picks and Banished back exactly as they were
+const undoTo = (hl, ban) => () => { saved.hl = hl; saved.ban = ban; save(); render(); };
 const nameOf = (key) => { const [id, y] = String(key).split("@"); const c = CARS.find((x) => x.id === id); return c ? (y ? y + " " : "") + c.title : ""; };
 // take a key out of a list; when the whole model is in the list, keep its other years in it
 function dropKey(list, key) {
@@ -922,10 +980,10 @@ document.addEventListener("click", (e) => {
   const m = e.target.closest("[data-cmp],[data-same]");
   if (m) { if (m.dataset.cmp) ui.cmp = m.dataset.cmp; else ui.same = !ui.same; saveUi(); render(); document.querySelector(m.dataset.cmp ? `[data-cmp="${m.dataset.cmp}"]` : "[data-same]")?.focus(); return; }
   const t = e.target.closest("[data-hl],[data-ban],[data-back],[data-open]"); if (!t) return;
-  if (t.dataset.hl) { const id = t.dataset.hl, v = !hlKey(id); setHl(id, v); if (v) toast(nameOf(id) + " added to My Picks", () => setHl(id, false)); if (dlg.open) openDetail(id); }
-  else if (t.dataset.ban) { const id = t.dataset.ban, was = isHl(id); setBan(id, true); if (dlg.open) dlg.close();
-    toast(nameOf(id) + " banished", () => { setBan(id, false); if (was) setHl(id, true); }); }
-  else if (t.dataset.back) { const key = t.dataset.back, before = saved.ban.slice(); bringBack(key); toast(nameOf(key) + " is back in the lineup", () => { saved.ban = before; save(); render(); }); }
+  const undo = undoTo(saved.hl.slice(), saved.ban.slice());
+  if (t.dataset.hl) { const id = t.dataset.hl, v = !hlKey(id); setHl(id, v); if (v) toast(nameOf(id) + " added to My Picks", undo); if (dlg.open) reopenDetail(); }
+  else if (t.dataset.ban) { const id = t.dataset.ban; setBan(id, true); if (dlg.open) dlg.close(); toast(nameOf(id) + " banished", undo); }
+  else if (t.dataset.back) { const key = t.dataset.back; bringBack(key); toast(nameOf(key) + " is back in the lineup", undo); }
   else if (t.dataset.open) openDetail(t.dataset.open);
 });
 
@@ -1066,11 +1124,22 @@ const kbbRanges = (r, c, y) => (r.kbbRanges || []).length ? `<span class="kbbr">
   r.kbbRanges.map(([k, lo, hi]) => `<span>${esc(k)} <b>${money(lo)}–${money(hi).slice(1)}</b></span>`).join("") + "</span>" : " " + a(L.kbb(c, y), '<span class="src">KBB value</span>');
 const milesTip = (r) => { if (r.asking) return `This car's odometer: about ${num(r["Est. miles"])} miles.`; return `Estimated at 12,000 miles a year since the start of ${r.Year}: about ${num(r["Est. miles"])} miles today.`; };
 const vlabel = (r) => r.variant ? `${r.Year} ${r.variant}` : String(r.Year);
+// a version's name in the address (car=golf&vi=2015.se), so a link still opens the same version after rows are added or removed
+const vid = (r) => r.Year + (r.variant ? "." + String(r.variant).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : "");
+// older links gave the version's position in the list
+const viFrom = (c, s) => { if (s == null) return undefined; let i = c.rows.findIndex((r) => vid(r) === s); if (i < 0 && /^\d{1,2}$/.test(s)) i = +s; return c.rows[i] ? i : undefined; };
 let curVar = {};
+// draw the open detail again (after a pick or an Undo) on the version being read
+const reopenDetail = () => openDetail(dlg.dataset.car, curVar[dlg.dataset.car]);
+// Back closes an open car instead of leaving the site: opening adds a step to the browser's history
+let stepped = false, backing = false;
 function openDetail(key, vi) {
   const [id, yr] = String(key).split("@");
   const c = CARS.find((x) => x.id === id); if (!c) return;
   const rows = c.rows, matched = new Set(matchRows(c));
+  if (vi != null && !rows[vi]) vi = undefined;
+  // a card for one year acts on that year (Add 2015 to My Picks, Banish 2015); a model's card acts on the model
+  const byYear = dlg.open && !yr ? dlg.dataset.scope === "year" : !!yr || ui.view === "year";
   if (vi == null && yr) vi = Math.max(0, rows.findIndex((r) => String(r.Year) === yr && matched.has(r)), rows.findIndex((r) => String(r.Year) === yr));
   if (vi == null) vi = curVar[id] ?? Math.max(0, rows.findIndex((r) => matched.has(r)));
   curVar[id] = vi;
@@ -1090,9 +1159,10 @@ function openDetail(key, vi) {
     if (v == null || v === "") continue;
     morePairs.push([k + (varies(k) ? ", " + vlabel(r) : ""), esc(typeof v === "number" ? num(v) : v)]);
   }
-  const dkey = ui.view === "year" ? id + "@" + r.Year : id;
+  const dkey = byYear ? id + "@" + r.Year : id;
   const pick = rows.some((x) => x["Top pick"] === "Yes"), hl = hlKey(dkey);
-  dlg.dataset.car = id;
+  dlg.dataset.car = id; dlg.dataset.scope = byYear ? "year" : "model";
+  const keepToast = toastEl.parentNode === dlg;
   const y1 = rows[0].Year, y2 = rows[rows.length - 1].Year;
   dlg.innerHTML = `
     <div class="dtop">
@@ -1107,8 +1177,8 @@ function openDetail(key, vi) {
         <span class="gen">${esc(c.gen)} · ${esc(yearsOf(rows))}</span>
         ${rows[0].Summary ? `<p class="sum">${esc(rows[0].Summary)}</p>` : ""}
         <div class="dacts">
-          <button type="button" class="hl${hl ? " on" : ""}" data-hl="${dkey}" aria-pressed="${hl}">${hl ? ICON.markOn + " In My Picks" : ICON.mark + (ui.view === "year" ? " Add " + r.Year + " to My Picks" : " Add to My Picks")}</button>
-          <button type="button" data-ban="${dkey}">${ICON.ban} ${ui.view === "year" ? "Banish " + r.Year : "Banish"}</button>
+          <button type="button" class="hl${hl ? " on" : ""}" data-hl="${dkey}" aria-pressed="${hl}">${hl ? ICON.markOn + " In My Picks" : ICON.mark + (byYear ? " Add " + r.Year + " to My Picks" : " Add to My Picks")}</button>
+          <button type="button" data-ban="${dkey}">${ICON.ban} ${byYear ? "Banish " + r.Year : "Banish"}</button>
         </div>
       </div>
     </div>
@@ -1144,7 +1214,12 @@ function openDetail(key, vi) {
       </section>
     </div>`;
   dlg.insertAdjacentHTML("beforeend", `<div class="dmore"><div class="fade"></div><button type="button" class="morebtn" aria-label="Scroll down for more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div>`);
-  if (!dlg.open) { dlg.showModal(); dlg.scrollTop = 0; }
+  if (keepToast) dlg.append(toastEl);
+  if (!dlg.open) {
+    dlg.showModal(); dlg.scrollTop = 0;
+    // a reload of an open car is already on its own step
+    try { if (history.state && history.state.dd === "car") stepped = true; else if (!backing) { history.pushState({ dd: "car" }, ""); stepped = true; } } catch {}
+  }
   { const t = dlg.querySelector(".vtabs"), on = t?.querySelector('[aria-pressed="true"]');
     if (on && on.offsetLeft + on.offsetWidth > t.clientWidth) t.scrollLeft = on.offsetLeft - t.clientWidth / 2 + on.offsetWidth / 2; }
   markMore(); markTabs(); writeUrl();
@@ -1174,7 +1249,19 @@ for (const c of CARS) for (const [k, kind] of [["credExt", "outside"], ["credInt
 $("credits").innerHTML = [...new Set(cr)].join("");
 
 render();
-dlg.addEventListener("close", writeUrl);
+dlg.addEventListener("close", () => {
+  if (toastEl.parentNode === dlg) document.body.append(toastEl);
+  // closed with the X, Esc or a tap outside: step back over the history entry that opening added
+  if (stepped) { stepped = false; backing = true; try { history.back(); return; } catch { backing = false; } }
+  writeUrl();
+});
+const openFromUrl = (q) => { const c = CARS.find((x) => x.id === q.get("car")); if (c) openDetail(c.id, viFrom(c, q.get("vi"))); };
+addEventListener("popstate", (e) => {
+  if (backing) { backing = false; writeUrl(); return; }
+  if (dlg.open) { stepped = false; dlg.close(); return; }              // Back with a car open
+  if (e.state && e.state.dd === "car") openFromUrl(new URLSearchParams(location.search)); // Forward again
+  else writeUrl();
+});
 
 // The wordmark goes back to the view this tab started with, as on Brief Encounters: filters, sort, By model or
 // By year, Compare and folded sections come back; My Picks and banished cars stay as they are. From a shared
@@ -1212,10 +1299,11 @@ $("home").addEventListener("click", (e) => {
 if (FROM_URL) {
   const sb = $("shared"); sb.hidden = false;
   if (!hadOwn) $("shmine").textContent = "Start fresh";
-  $("shsave").addEventListener("click", () => { viewing = false; save(); saveUi(); saveClosed(); sb.hidden = true; });
+  $("shsave").addEventListener("click", adopt);
   $("shmine").addEventListener("click", () => { location.href = location.pathname + location.hash; });
-  const car = Q.get("car"); if (car && CARS.some((c) => c.id === car)) openDetail(car, Q.has("vi") ? +Q.get("vi") || 0 : undefined);
 }
+// a link, or a reload, with a car open opens that car again
+openFromUrl(Q);
 // offline support (sw.js); an installed app also saves every detail photo so cars open without a connection
 if ("serviceWorker" in navigator && window.isSecureContext) {
   navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then((r) => {
