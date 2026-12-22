@@ -3,7 +3,7 @@
 A one-page site that shows the used cars from the "First car comparison" sheet as cards, built for iPhone first.
 It is published with GitHub Pages and is meant to live at **driverdecider.zombe.es**.
 
-- One card per car generation, or one per model year with the By model / By year switch. Simon's picks carry a gold star.
+- One card per car generation, or one per model year with the By model / By year switch. Top Picks carry a gold star.
 - Tap a card for every version (year and trim) with price, 5-year cost, insurance, MPG, safety and reliability ratings,
   and links to KBB, NHTSA, IIHS, Consumer Reports, RepairPal and an Autotrader search for that model and year.
 - Dropdowns for shape, drivetrain, fuel type, safety level, reliability, sort and a price cap.
@@ -24,7 +24,8 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 | `tools/build_data.py` | Groups the rows into cards and writes `site/data.js` (rules in `tools/sitedata.py`). |
 | `tools/export_sheet.py` | Writes the current data as an .xlsx laid out for the Google Sheet (to start or rebuild the sheet). |
 | `tools/report_gaps.py` | Keeps the "Missing data on the site" issue up to date. |
-| `.github/workflows/sheet-sync.yml` | Every 15 minutes: reads the sheet and publishes any change. |
+| `.github/workflows/sheet-sync.yml` | On a ping from the sheet, and daily: reads the sheet and publishes any change. |
+| `tools/google-sheet/ping-site.gs` | The Apps Script in the Google Sheet that pings the workflow after an edit. |
 | `tools/build_page.py` | Wraps `web/page.html` into `site/index.html`, then runs `build_sw.py`. |
 | `web/sw.js`, `tools/build_sw.py` | The offline service worker. `build_sw.py` writes `site/sw.js` with a hash of every file in `site/`, so each deploy that changes data or photos makes installed apps refresh their saved copy. |
 | `site/manifest.webmanifest` | Lets the site be added to a Home Screen or Dock and open full screen like an app. |
@@ -34,8 +35,11 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 
 The car data lives in a Google Sheet, and anyone who can edit the sheet can change the site.
 
-- Every 15 minutes `sheet-sync.yml` downloads the sheet, and if anything changed it commits the new data to `main`
-  and deploys. Actions > Update from the Google Sheet > Run workflow does it at once.
+- A script in the sheet (`tools/google-sheet/ping-site.gs`, installed under Extensions > Apps Script) starts
+  `sheet-sync.yml` a minute after an edit, and the sheet's Driver Decider > Update site now menu does it at once.
+  The workflow also runs once a day as a backup. It downloads the sheet, and if anything changed it commits the new
+  data to `main` and deploys. The script's GitHub token (script property `GITHUB_TOKEN`) is fine-grained and can
+  only use Actions on this repository: sheet editors can see it.
 - The sheet's link is in the repository secret `GOOGLE_SHEET_URL` (Settings > Secrets and variables > Actions), never
   in the code. The sheet is shared as "Anyone with the link: Viewer" so the workflow can read it without a Google
   account. Anyone who has the link can read every column, so keep nothing secret in the sheet.

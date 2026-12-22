@@ -3,7 +3,7 @@
 // a file also changes this script, and the browser swaps in a fresh cache.
 // The page and its car data (index.html, data.js) are fetched from the network first, so an app that is online
 // always shows the newest cars; the saved copy is used only when the network fails or takes over 4 seconds.
-const VERSION = "78931e5dba62";
+const VERSION = "090d07cc5b2b";
 const PRECACHE = ["./", "data.js", "manifest.webmanifest", "favicon.svg", "favicon-32.png", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "img/accord-9_card.jpg", "img/acura-ilx_card.jpg", "img/bmw-x1-e84_card.jpg", "img/civic-9_card.jpg", "img/corolla-e140_card.jpg", "img/corolla-e170_card.jpg", "img/golf-mk7_card.jpg", "img/impreza-4_card.jpg", "img/impreza-5_card.jpg", "img/jetta-a6fl_card.jpg", "img/legacy-6_card.jpg", "img/mazda-miata_card.jpg", "img/mazda3-bm-sedan_card.jpg", "img/mazda3-bm_card.jpg", "img/mazda6-gj_card.jpg", "img/mini-r56-s_card.jpg", "img/mini-r56_card.jpg", "img/passat-nms-fl_card.jpg", "img/prius-c_card.jpg", "img/prius-xw30_card.jpg", "img/scion-im_card.jpg", "img/vw-beetle-a5_card.jpg", "img/yaris-xp130_card.jpg"];
 const CACHE = "dd-" + VERSION;
 const FONTS = "dd-fonts";
