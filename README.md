@@ -20,13 +20,15 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 | `data/sheet-rows.json` | The Comparison sheet's cells, as read from the Claude Sheet. |
 | `tools/build_data.py` | Groups the sheet rows into generations and writes `site/data.js` and the resized photos. |
 | `tools/build_page.py` | Wraps `web/page.html` into `site/index.html`. |
+| `tools/build_xlsx.py` | Writes `site/driver-decider.xlsx` (every model year on the site, one row each) from `site/data.js`; the page footer links to it. |
 | `.github/workflows/pages.yml` | Publishes `site/` to GitHub Pages on every push to `main`. |
 
 ## Updating
 
 1. Change the page in `web/page.html`, then run `python3 tools/build_page.py`.
 2. When the sheet changes, refresh `data/sheet-rows.json` and run `python3 tools/build_data.py`
-   (needs Pillow, and reads the full-size photos from the project's `car-comparison/photos` folder).
+   (needs Pillow, and reads the full-size photos from the project's `car-comparison/photos` folder),
+   then `python3 tools/build_xlsx.py` (needs openpyxl) to refresh the spreadsheet download.
 3. Commit and push to `main`. The Pages workflow deploys it in about a minute.
 
 ## Hosting on GitHub Pages (one time)
