@@ -47,6 +47,8 @@ The car data lives in a Google Sheet, and anyone who can edit the sheet can chan
   tab explains the columns. A row lands on the card whose Brand and Model match it.
 - Columns added to the Comparison tab show on each car's detail view under "More about this car". A column whose
   name starts with `#` is not copied to the site or `data.js`.
+- An optional column named `Priced trim` says which version the KBB price is for (such as `LX, 4-door sedan`). It
+  shows under the price as "Priced as ..." instead of under "More about this car".
 - Photos: paste a link in the Cards tab (Wikimedia Commons page, Google Drive file shared with anyone with the link,
   or an image URL). The workflow copies and resizes it into `site/img`. Blank keeps the current photo; a new card
   without one gets a plain gray picture.
