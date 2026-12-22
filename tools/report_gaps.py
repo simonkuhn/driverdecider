@@ -44,7 +44,7 @@ def main():
         body += f'> [!WARNING]\n> **The latest change to the sheet is not on the site.** {err}\n> The site keeps its last good version until the sheet is fixed.\n\n'
     if keys:
         body += 'These cells are empty in the Google Sheet, or these rows and cards could not go on the site. Fill them in the sheet; ' \
-                'the site picks them up within about 20 minutes.\n\n' + '\n'.join(keys) + '\n'
+                'the site picks them up within a few minutes.\n\n' + '\n'.join(keys) + '\n'
     body += f'\n{MARK}{json.dumps({"keys": keys, "err": err})} -->\n'
     old = {'keys': [], 'err': ''}
     if issue and MARK in (issue.get('body') or ''):

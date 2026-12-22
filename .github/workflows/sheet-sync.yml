@@ -1,11 +1,11 @@
-# Every 15 minutes, reads the Google Sheet and, if anything changed, updates the site data and publishes it.
+# When the sheet pings it (tools/google-sheet/ping-site.gs), and once a day as a backup, reads the Google Sheet and, if anything changed, updates the site data and publishes it.
 # The sheet's link is kept in the GOOGLE_SHEET_URL secret (Settings > Secrets and variables > Actions), never in the repo.
 # The sheet must be shared as "Anyone with the link: Viewer".
 name: Update from the Google Sheet
 
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '7 12 * * *'   # 4:07 AM Pacific
   workflow_dispatch:
 
 permissions:
