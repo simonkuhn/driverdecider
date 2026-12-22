@@ -3,7 +3,7 @@
 A one-page site that shows the used cars from the "First car comparison" sheet as cards, built for iPhone first.
 It is published with GitHub Pages and is meant to live at **driverdecider.zombe.es**.
 
-- One card per car generation, or one per model year with the By model / By year switch. Simon's picks carry a gold star.
+- One card per car generation, or one per model year with the By model / By year switch. Top Picks carry a gold star.
 - Tap a card for every version (year and trim) with price, 5-year cost, insurance, MPG, safety and reliability ratings,
   and links to KBB, NHTSA, IIHS, Consumer Reports, RepairPal and an Autotrader search for that model and year.
 - Dropdowns for shape, drivetrain, fuel type, safety level, reliability, sort and a price cap.

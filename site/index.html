@@ -35,7 +35,7 @@
 <style>
 /* Layout: a wordmark over a lane-line rule, a sticky strip of filter chips, then a wall of
    movie-poster cards (two across on an iPhone, three or four on a desktop) in sections with colored bars:
-   My Picks, the rest (Simon's picks starred), Banished.
+   My Picks, the rest (Top Picks starred), Banished.
    Color: cool asphalt-tinted paper + ink, one accent: lane-line yellow (amber where it is text on light paper). */
 :root {
   --bg: #f2f3f1;
@@ -629,7 +629,7 @@ const nhtsaCls = (s) => {
 const crCls = (v, redAt) => typeof v !== "number" ? "" : v >= 61 ? "green" : v > redAt ? "yellow" : "red";
 const saleLevel = (n) => typeof n !== "number" ? "" : n >= 50 ? "High" : n >= 20 ? "Medium" : "Low";
 const saleCls = (n) => ({ High: "green", Medium: "yellow", Low: "red" }[saleLevel(n)] || "");
-// levels are stored as High/Med/Low; on screen Med is spelled out (Simon 2026-11-20)
+// levels are stored as High/Med/Low; on screen Med is spelled out
 const lvl = (v) => String(v ?? "").replace(/\bMed\b/g, "Medium");
 const badge = (text, cls) => `<span class="b ${cls || ""}">${esc(lvl(text))}</span>`;
 const RANK = { High: 3, Med: 2, Low: 1 };
@@ -762,7 +762,7 @@ function card(it, mode) {
   const c = it.c, rows = it.rows, key = it.key;
   const prices = rows.map((r) => r["KBB private party $"]);
   const mpg = range(rows.map((r) => r["Combined MPG"]), String);
-  const pick = c.rows.some((r) => r["Simon's pick"] === "Yes");
+  const pick = c.rows.some((r) => r["Top pick"] === "Yes");
   const safety = levelsLine(rows, "Safety level (High/Med/Low)"), rel = levelsLine(rows, "Reliability (High/Med/Low)"), power = levelsLine(rows, "Power level");
   const nV = rows.length, years = yearsOf(rows);
   const hl = hlKey(key);
@@ -781,7 +781,7 @@ function card(it, mode) {
           `<span class="st"><small>${k}</small><b>${esc(lvl(v)).replace(/\//g, "/<wbr>")}</b></span>`).join("")}</span>
       </span>
     </button>
-    ${pick ? '<span class="pickstar" title="Simon\'s pick" aria-label="Simon\'s pick">★</span>' : ""}
+    ${pick ? '<span class="pickstar" title="Top Pick" aria-label="Top Pick">★</span>' : ""}
     ${mode === "gone" ? `<button type="button" class="back" data-back="${key}">Bring back</button>` : ""}
     ${mode === "gone" ? "" : `<span class="cbtns"><button type="button" class="cbtn hl${hl ? " on" : ""}" data-hl="${key}" aria-pressed="${hl}" title="${hl ? "Remove from My Picks" : "Add to My Picks"}" aria-label="${hl ? "Remove " + esc(c.title) + " from My Picks" : "Add " + esc(c.title) + " to My Picks"}">${hl ? ICON.markOn : ICON.mark}</button><button type="button" class="cbtn ban" data-ban="${key}" title="Banish this car" aria-label="Banish ${esc(c.title)}">${ICON.ban}</button></span>`}
     <div class="info"><span class="fig"><small>${rows.length === 1 ? "1 version" : rows.length + " versions"}</small><b class="price">${range(prices).replace(/–\$/, "–")}</b></span><span class="fig also"><small>${stub[0]}</small><b>${stub[1]}</b></span></div>
@@ -812,12 +812,12 @@ function writeUrl() {
   try { history.replaceState(null, "", location.pathname + (s ? "?" + s : "") + location.hash); } catch {}
   if (!viewing) try { localStorage.setItem(KEY + ".q", coreQ(q)); } catch {}
 }
-const isPick = (c) => c.rows.some((r) => r["Simon's pick"] === "Yes");
+const isPick = (c) => c.rows.some((r) => r["Top pick"] === "Yes");
 function section(id, title, items, mode) {
   if (!items.length) return "";
   const shut = !!closed[id];
   const note = id === "rest" && fresh
-    ? '<p class="hint">Tap the bookmark to add a car to My Picks at the top. Tap the crossed-out eye to banish it from your list. A gold ★ marks Simon\'s picks.</p>' : "";
+    ? '<p class="hint">Tap the bookmark to add a car to My Picks at the top. Tap the crossed-out eye to banish it from your list. A gold ★ marks a Top Pick.</p>' : "";
   return `<section class="sect ${id}${shut ? " closed" : ""}" aria-labelledby="h-${id}">
     <div class="bar"><h2 id="h-${id}">${SECT_ICON[id] || ""}${esc(title)}</h2><span class="n">${items.length}</span>
       <button type="button" class="tog" data-tog="${id}" aria-expanded="${!shut}">${shut ? "Expand" : "Collapse"}</button></div>
@@ -1097,7 +1097,7 @@ function openDetail(key, vi) {
     morePairs.push([k + (varies(k) ? ", " + vlabel(r) : ""), esc(typeof v === "number" ? num(v) : v)]);
   }
   const dkey = ui.view === "year" ? id + "@" + r.Year : id;
-  const pick = rows.some((x) => x["Simon's pick"] === "Yes"), hl = hlKey(dkey);
+  const pick = rows.some((x) => x["Top pick"] === "Yes"), hl = hlKey(dkey);
   dlg.dataset.car = id;
   const y1 = rows[0].Year, y2 = rows[rows.length - 1].Year;
   dlg.innerHTML = `
@@ -1107,7 +1107,7 @@ function openDetail(key, vi) {
     <div class="dhero" style="--tone:${c.tone}">
       <img src="${esc(c.ext)}" alt="${esc(c.brand + " " + c.title)}">
       <div class="t">
-        ${pick ? '<span class="pickflag">★ Simon\'s pick</span>' : ""}
+        ${pick ? '<span class="pickflag">★ Top Pick</span>' : ""}
         <span class="brand">${esc(c.brand)}</span>
         <h2 id="dTitle">${esc(c.title)}</h2>
         <span class="gen">${esc(c.gen)} · ${esc(yearsOf(rows))}</span>

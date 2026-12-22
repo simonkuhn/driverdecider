@@ -18,9 +18,22 @@ COLUMNS = ["Brand", "Model", "Year", "Est. miles", "Description", "Size", "Body 
     "Annual maintenance $", "Annual insurance $", "Bluetooth", "Backup camera", "Cruise control", "Heated seats", "Keyless entry",
     "Push-button start", "USB/aux input", "Cargo (cu ft)", "Rear legroom (in)", "Turning circle (ft)", "Number for sale (Autotrader)",
     "Notes", "CR best used pick", "Summary", "Horsepower", "Curb weight (lb)", "HP per 1,000 lb", "Interior quality", "Power level",
-    "Simon's pick", "Engine", "Transmission", "Drive"]
+    "Top pick", "Engine", "Transmission", "Drive"]
 # Optional Comparison column: the version name shown on the site (otherwise worked out from the model name).
 TRIM = "Site trim label"
+
+
+PICK = "Top pick"
+
+
+def header(head):
+    """The Comparison header with the pick column under its current name. The column was once named after
+    its owner ("<name>'s pick"); a sheet that still has that header keeps working."""
+    old = lambda h: isinstance(h, str) and re.fullmatch(r"\S+['’]s pick", h.strip(), re.I)
+    new = lambda h: isinstance(h, str) and h.strip().lower() == PICK.lower()
+    if any(new(h) for h in head):  # the renamed column is there: an old one left beside it stays off the site
+        return [PICK if new(h) else '#' + h if old(h) else h for h in head]
+    return [PICK if old(h) else h for h in head]
 
 
 def extras(head):
@@ -72,7 +85,7 @@ def clean(v):
 
 def load_rows(path=ROWS):
     r = json.load(open(path))
-    head = r['1']
+    head = header(r['1'])
     return head, [(int(k), dict(zip(head, r[k]))) for k in sorted(r, key=int) if k != '1']
 
 
