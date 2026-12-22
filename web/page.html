@@ -239,14 +239,15 @@ button { font: inherit; color: inherit; }
 /* a card: a rounded box holding the poster and a price line */
 .card { position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: 10px; overflow: hidden;
   background: var(--surface); box-shadow: var(--shadow); }
-.poster { --tone: #2a2f33; position: relative; display: flex; flex-direction: column; aspect-ratio: 2 / 3; max-width: 100%;
+.card { --tone: #2a2f33; }
+.poster { position: relative; display: flex; flex-direction: column; aspect-ratio: 2 / 3; max-width: 100%;
   width: 100%; border: 0; padding: 0; margin: 0; text-align: left; cursor: pointer; overflow: hidden;
   background: radial-gradient(120% 70% at 50% 30%, color-mix(in srgb, var(--tone) 70%, #fff 8%), var(--tone) 70%); color: #f4f1ea; }
 .poster .shot { width: 100%; height: 47%; object-fit: cover; display: block; flex: none;
   -webkit-mask: linear-gradient(#000 70%, transparent); mask: linear-gradient(#000 70%, transparent); }
 .poster .shot.contain { object-fit: contain; object-position: center 60%; }
 .ptext { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 10px 10px; margin-top: -8%; min-height: 0; position: relative; }
-.brand { font: 600 .62rem/1 var(--body); letter-spacing: .32em; text-transform: uppercase; opacity: .78; padding-left: .32em; }
+.brand { font: 600 .62rem/1 var(--body); letter-spacing: .32em; text-transform: uppercase; opacity: .86; padding-left: .32em; text-shadow: 0 1px 6px rgb(0 0 0 / .7); }
 .ttl { font: 400 3rem/.86 var(--display); text-transform: uppercase; letter-spacing: .01em; margin-top: 4px; text-wrap: balance;
   text-shadow: 0 2px 14px rgb(0 0 0 / .35); }
 .ttl.long { font-size: 2.2rem; }
@@ -264,12 +265,13 @@ button { font: inherit; color: inherit; }
 /* narrow cards (two to a row on a phone): one compact line per pair, breaking only between stats */
 /* wider cards (iPad, desktop, phone landscape): fill the empty band with a longer tagline and big stats */
 @container (min-width: 201px) {
-  .tag { -webkit-line-clamp: 2; font-size: .9rem; margin-top: 10px; }
+  .billing { margin-top: 8px; }
+  .tag { margin-bottom: auto; -webkit-line-clamp: 3; font-size: .9rem; margin-top: 8px; }
   .billing { gap: 6px 4px; padding-top: 10px; }
   .billing small { font-size: .82rem; letter-spacing: .05em; }
   .billing b { font-size: 1.55rem; min-height: 2em; }
   /* every stat keeps room for a split rating ("High/Medium") on two lines, so the strips match */
-  .ptext:has(.ttl.long) .tag { -webkit-line-clamp: 1; }
+  .ptext:has(.ttl.long) .tag { -webkit-line-clamp: 2; }
 }
 @container (min-width: 340px) {
   .tag { font-size: 1.05rem; margin-top: 12px; }
@@ -301,15 +303,34 @@ button { font: inherit; color: inherit; }
 .cbtn:focus-visible { outline-color: #fff; }
 .pickstar { position: absolute; z-index: 2; top: 6px; left: 6px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
   background: var(--gold-bg); color: #241a00; font-size: 1rem; line-height: 1; pointer-events: none; box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
-.info { padding: 9px 12px 11px; display: grid; gap: 1px; }
-.info .price { font: 400 1.4rem/1.05 var(--display); letter-spacing: .03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.info small { font-size: .78rem; color: var(--muted); line-height: 1.3; }
-.info small .sortv { color: var(--ink); font-weight: 600; }
+/* price strip: the price is stamped on a California legacy plate, yellow on black */
+.info { --k-sub: var(--muted); background: var(--surface); color: var(--ink); align-items: center; }
+
+.info { position: relative; container-type: inline-size; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 6px 12px; padding: 12px 14px 12px; }
+.info .fig { display: grid; gap: 3px; min-width: 0; }
+.info .fig small { font-size: .74rem; line-height: 1.2; color: var(--k-sub); }
+.info .fig b { font: 400 1.55rem/1 var(--display); letter-spacing: .03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.info .fig i { font-style: normal; }
+.info .also { text-align: right; }
+@container (max-width: 215px) {
+  .info { padding-inline: 11px; }
+  .info .also { flex: 1 0 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; text-align: left; }
+  .info .also small { font-size: .72rem; white-space: nowrap; }
+  .info .also small i { display: none; }
+  .info .also b { font-size: 1.25rem; }
+}
+@container (min-width: 340px) { .info { padding: 16px 18px 15px; } .info .fig small { font-size: .88rem; } .info .fig b { font-size: 2.1rem; } }
+.card.gone .info { filter: grayscale(1) brightness(.75); }
+.info .price { justify-self: start; padding: .2em .5em .16em; border-radius: 6px; background: #0b0c0d; color: #f5c542;
+  box-shadow: inset 0 0 0 2px #f5c542, inset 0 0 0 3px #0b0c0d, 0 1px 3px rgb(0 0 0 / .45); letter-spacing: .05em !important; font-size: 1.4rem !important;
+  text-shadow: 0 1px 0 rgb(0 0 0 / .8), 0 -1px 0 rgb(255 255 255 / .22); }
+@container (max-width: 215px) { .info .fig:first-child { flex: 1 0 100%; } .info .price { justify-self: stretch; text-align: center; padding-inline: .2em; } }
+@container (min-width: 340px) { .info .price { font-size: 2rem !important; } }
 @media (max-width: 600px) { .ttl.long ~ .tag { display: none; } }
 @media (min-width: 601px) { .ttl { font-size: 4rem; } .ttl.long { font-size: 3rem; } .tag { font-size: .84rem; }  .brand { font-size: .72rem; } .gen { font-size: .8rem; } }
 .card.hlt { box-shadow: 0 0 0 2px var(--gold-bg), var(--shadow); }
 .card.gone .poster { filter: grayscale(1) brightness(.75); }
-.card.gone .info { opacity: .55; }
+.card.gone .info { filter: grayscale(1) brightness(.75); }
 .back { position: absolute; z-index: 3; left: 50%; top: 38%; transform: translate(-50%, -50%); border: 0; border-radius: 999px;
   background: var(--surface); color: var(--ink); font-weight: 700; font-size: .85rem; padding: 9px 14px; box-shadow: var(--shadow); cursor: pointer; white-space: nowrap; }
 
@@ -728,12 +749,12 @@ function sorted(list) {
 }
 
 // ---- cards ----
-// the card's small line shows whatever the list is sorted by when the stat strip and price don't already show it
+// the stub's second figure is whatever the list is sorted by when the stat strip and price don't already show it
 function infoStat(rows) {
   const nums = (k) => rows.map((r) => r[k]).filter((v) => typeof v === "number");
-  if (ui.sort === "ins") { const v = nums("Annual insurance $"); return v.length ? `<span class="sortv">Insurance from ${money(Math.min(...v))} a year</span>` : "Insurance not quoted"; }
-  if (ui.sort === "sale") { const v = nums("Number for sale (Autotrader)"); return v.length ? `<span class="sortv">${num(v.reduce((a, b) => a + b, 0))} for sale</span>` : "Number for sale unknown"; }
-  return `${ui.sort === "cost" ? '<span class="sortv">' : ""}5-year cost from ${money(Math.min(...nums("5-year cost $")))}${ui.sort === "cost" ? "</span>" : ""}`;
+  if (ui.sort === "ins") { const v = nums("Annual insurance $"); return v.length ? ["Insurance a year<i> from</i>", money(Math.min(...v))] : ["Insurance", "Not quoted"]; }
+  if (ui.sort === "sale") { const v = nums("Number for sale (Autotrader)"); return v.length ? ["Number for sale", num(v.reduce((a, b) => a + b, 0))] : ["Number for sale", "Unknown"]; }
+  return ["5-year cost<i> from</i>", money(Math.min(...nums("5-year cost $")))];
 }
 const levelsLine = (rows, k) => { const v = [...new Set(rows.map((r) => r[k]).filter(Boolean))]; return v.sort((p, q) => (RANK[q] || 0) - (RANK[p] || 0)).join("/"); };
 function card(it, mode) {
@@ -746,9 +767,9 @@ function card(it, mode) {
   const hl = hlKey(key);
   const long = c.title.length > 8 ? " long" : "";
   const contain = ["cooper", "coopers", "impreza4", "corolla11"].includes(c.id) ? " contain" : "";
-  const summary = c.rows[0].Summary || "";
-  return `<article class="card${hl ? " hlt" : ""}${mode === "gone" ? " gone" : ""}" data-id="${key}">
-    <button type="button" class="poster" style="--tone:${c.tone}" data-open="${key}" aria-label="${esc(c.brand + " " + c.title + ", " + c.gen + ", " + years)}">
+  const summary = c.rows[0].Summary || "", stub = infoStat(rows);
+  return `<article class="card${hl ? " hlt" : ""}${mode === "gone" ? " gone" : ""}" data-id="${key}" style="--tone:${c.tone}">
+    <button type="button" class="poster" data-open="${key}" aria-label="${esc(c.brand + " " + c.title + ", " + c.gen + ", " + years)}">
       <img class="shot${contain}" src="${esc(c.card || c.ext)}" alt="">
       <span class="ptext">
         <span class="brand">${esc(c.brand)}</span>
@@ -762,7 +783,7 @@ function card(it, mode) {
     ${pick ? '<span class="pickstar" title="Simon\'s pick" aria-label="Simon\'s pick">★</span>' : ""}
     ${mode === "gone" ? `<button type="button" class="back" data-back="${key}">Bring back</button>` : ""}
     ${mode === "gone" ? "" : `<span class="cbtns"><button type="button" class="cbtn hl${hl ? " on" : ""}" data-hl="${key}" aria-pressed="${hl}" title="${hl ? "Remove from My Picks" : "Add to My Picks"}" aria-label="${hl ? "Remove " + esc(c.title) + " from My Picks" : "Add " + esc(c.title) + " to My Picks"}">${hl ? ICON.markOn : ICON.mark}</button><button type="button" class="cbtn ban" data-ban="${key}" title="Banish this car" aria-label="Banish ${esc(c.title)}">${ICON.ban}</button></span>`}
-    <div class="info"><span class="price">${range(prices).replace(/–\$/, "–")}</span><small>${rows.length === 1 ? "1 version" : rows.length + " versions"} · ${infoStat(rows)}</small></div>
+    <div class="info"><span class="fig"><small>${rows.length === 1 ? "1 version" : rows.length + " versions"}</small><b class="price">${range(prices).replace(/–\$/, "–")}</b></span><span class="fig also"><small>${stub[0]}</small><b>${stub[1]}</b></span></div>
   </article>`;
 }
 
@@ -1096,7 +1117,7 @@ function openDetail(key, vi) {
           `<button type="button" data-vi="${i}" aria-pressed="${i === vi}" class="${matched.has(x) ? "" : "dim"}"><b>${esc(vlabel(x))}</b><small>${money(x["KBB private party $"])}</small></button>`).join("")}</div>` : ""}
         <p class="dfoot" style="margin:0 0 8px">${esc(r.Description)}</p>
         ${dl([...ROW_FIELDS(c, r), ...rowExtra])}
-        <a class="shop ext" href="${esc(L.cargurus(c, r.Year))}" target="_blank" rel="noopener">See ${esc(r.Year + " " + c.title)}s for sale on CarGurus</a>
+        <a class="shop ext" href="${esc(L.cargurus(c, r.Year))}" target="_blank" rel="noopener">See every ${esc(r.Year + " " + c.title)} for sale on CarGurus</a>
       </section>
       <section>
         <h3>The car${rows.length > 1 ? ", every version" : ""}</h3>
