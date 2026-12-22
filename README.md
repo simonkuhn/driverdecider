@@ -60,7 +60,13 @@ Google Drive, open it with Google Sheets (File > Save as Google Sheets), share i
 ## Changing the page
 
 Change `web/page.html`, then run `python3 tools/build_page.py`, commit and push to `main`.
-The Pages workflow runs `tools/build_sw.py` and deploys it in about a minute.
+The Pages workflow runs `tools/build_page.py` again (so the published page always comes from `web/page.html`)
+and deploys it in about a minute.
+
+The cost breakdown on the page uses the sales tax, license fee, repair factor, miles a year and fuel prices written
+in `web/page.html` (`COST_PARTS`, `costTip`). `tools/sitedata.py` holds the same figures and, at each update from the
+sheet, adds a line to the "Missing data on the site" issue if the sheet's 5-year cost or fuel cost no longer follows
+from them, or if a row's description names a different generation than its card.
 
 ## As an app (PWA)
 

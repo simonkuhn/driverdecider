@@ -158,6 +158,44 @@ def site_card(card, rs, extra=()):
         cs=[card['csSlug'], yrs] if card.get('csSlug') else None, rows=site_rows(card, rs, extra))
 
 
+# The page works the 5-year cost breakdown out again from these (COST_PARTS and costTip in web/page.html):
+# sales tax, yearly license fee, years, the factor added to repairs for an older car, miles a year, fuel prices.
+TAX, VLF, YEARS, REPAIR_X, MILES = 0.08625, 0.0065, 5, 1.3, 12000
+FUEL_PRICE = {'premium': 6.15, 'regular': 5.75}
+
+
+def cost_drift(groups):
+    """Rows whose 5-year cost or yearly fuel cost no longer follows from the figures above, which the page shows
+    in each car's cost breakdown. One line when the sheet's assumptions have changed, so the page can be brought in step."""
+    cost, fuel, n = [], [], 0
+    for card, rs in groups:
+        for _, x in rs:
+            p, tot = num(x.get('KBB private party $')), num(x.get('5-year cost $'))
+            f, mpg = num(x.get('Annual fuel $')), num(x.get('Combined MPG'))
+            if p is None or tot is None: continue
+            n += 1
+            want = p * (1 + TAX + YEARS * VLF) + YEARS * (f or 0) + YEARS * REPAIR_X * ((num(x.get('Annual repair cost $')) or 0) + (num(x.get('Annual maintenance $')) or 0))
+            if abs(want - tot) > 2: cost.append(label(x))
+            if f and mpg:
+                price = FUEL_PRICE['premium' if 'premium' in str(x.get('Gas/Hybrid') or '') else 'regular']
+                if abs(MILES / mpg * price - f) > 2: fuel.append(label(x))
+    out = []
+    for bad, what, where in ((cost, '5-year cost', 'the tax, license fee or repair factor'), (fuel, 'yearly fuel cost', 'the miles a year or fuel price')):
+        if not bad: continue
+        some = ', '.join(bad[:3]) + (f' and {len(bad) - 3} more' if len(bad) > 3 else '')
+        out.append(dict(car='Cost breakdown', what=f'the {what} of {len(bad)} of {n} rows ({some}) does not match the figures the page explains it with. '
+            f'If {where} changed in the sheet, update the same figures in web/page.html (COST_PARTS, costTip) and tools/sitedata.py'))
+    return out
+
+
+def gen_mismatch(card, x):
+    """A row that says '5th gen' on a card titled '6th generation': it would show under the wrong generation and photo."""
+    a = re.match(r'(\d+(?:st|nd|rd|th)) gen', str(x.get('Description') or ''))
+    b = re.match(r'(\d+(?:st|nd|rd|th)) gen', str(card.get('gen') or ''))
+    if a and b and a.group(1) != b.group(1):
+        return f'its description says {a.group(1)} gen but it is on the {card["title"]} card for the {b.group(1)} generation (add a card, or fill "Description starts with" on the Cards tab)'
+
+
 def gaps(groups, problems):
     """Missing data, one line per row and per card."""
     out = []
@@ -172,7 +210,9 @@ def gaps(groups, problems):
         for n, x in rs:
             miss = [k for k in WATCHED if blank(x.get(k))]
             if miss: out.append(dict(row=n, car=label(x), what='empty: ' + ', '.join(miss), cells=miss))
-    return out
+            wrong = gen_mismatch(card, x)
+            if wrong: out.append(dict(row=n, car=label(x), what=wrong))
+    return out + cost_drift(groups)
 
 
 def label(x):
