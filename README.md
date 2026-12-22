@@ -17,17 +17,48 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 | --- | --- |
 | `web/page.html` | The page itself: HTML, CSS and JS in one file, no build step or framework. |
 | `site/` | What GitHub Pages publishes: `index.html` (made from `web/page.html`), `data.js`, `img/`. |
-| `data/sheet-rows.json` | The Comparison sheet's cells, as read from the Claude Sheet. |
-| `tools/build_data.py` | Groups the sheet rows into generations and writes `site/data.js` and the resized photos. |
+| `data/sheet-rows.json` | The Comparison tab's cells, as read from the Google Sheet. |
+| `data/cards.json` | The Cards tab (one card per car generation: titles, link slugs, photo links) plus the photo files made for it. |
+| `data/gaps.json` | Missing data found at the last update; `data/known-gaps.json` lists blanks that are on purpose. |
+| `tools/import_sheet.py` | Reads the Google Sheet (as .xlsx), checks it, copies new photos, then runs `build_data.py`. |
+| `tools/build_data.py` | Groups the rows into cards and writes `site/data.js` (rules in `tools/sitedata.py`). |
+| `tools/export_sheet.py` | Writes the current data as an .xlsx laid out for the Google Sheet (to start or rebuild the sheet). |
+| `tools/report_gaps.py` | Keeps the "Missing data on the site" issue up to date. |
 | `tools/build_page.py` | Wraps `web/page.html` into `site/index.html`. |
+| `.github/workflows/sheet-sync.yml` | Every 15 minutes: reads the sheet and publishes any change. |
 | `.github/workflows/pages.yml` | Publishes `site/` to GitHub Pages on every push to `main`. |
 
-## Updating
+## Updating the cars: the Google Sheet
 
-1. Change the page in `web/page.html`, then run `python3 tools/build_page.py`.
-2. When the sheet changes, refresh `data/sheet-rows.json` and run `python3 tools/build_data.py`
-   (needs Pillow, and reads the full-size photos from the project's `car-comparison/photos` folder).
-3. Commit and push to `main`. The Pages workflow deploys it in about a minute.
+The car data lives in a Google Sheet, and anyone who can edit the sheet can change the site.
+
+- Every 15 minutes `sheet-sync.yml` downloads the sheet, and if anything changed it commits the new data to `main`
+  and deploys. Actions > Update from the Google Sheet > Run workflow does it at once.
+- The sheet's link is in the repository secret `GOOGLE_SHEET_URL` (Settings > Secrets and variables > Actions), never
+  in the code. The sheet is shared as "Anyone with the link: Viewer" so the workflow can read it without a Google
+  account. Anyone who has the link can read every column, so keep nothing secret in the sheet.
+- Tabs: **Comparison** (one row per model year and trim) and **Cards** (one row per card). The sheet's "How to edit"
+  tab explains the columns. A row lands on the card whose Brand and Model match it.
+- Columns added to the Comparison tab show on each car's detail view under "More about this car". A column whose
+  name starts with `#` is not copied to the site, `data.js` or the downloads.
+- Photos: paste a link in the Cards tab (Wikimedia Commons page, Google Drive file shared with anyone with the link,
+  or an image URL). The workflow copies and resizes it into `site/img`. Blank keeps the current photo; a new card
+  without one gets a plain gray picture.
+- Safety checks: if a tab or a known column is missing, or the Comparison tab has under half the rows the site has,
+  nothing changes and the issue says why. A single row without a price, year or matching card is left off the site
+  and listed in the issue, and the rest still goes live.
+- Missing data: after each run the issue "Missing data on the site" lists empty cells (RepairPal, KBB, CR, Geico...).
+  GitHub emails when new gaps appear. It closes itself when nothing is missing.
+- Scheduled workflows stop after 60 days without a commit to the repository; GitHub emails before that, and
+  re-enabling it is one click under Actions.
+
+To start the sheet from the current data: `python3 tools/export_sheet.py driver-decider-sheet.xlsx`, upload it to
+Google Drive, open it with Google Sheets (File > Save as Google Sheets), share it, and put its link in the secret.
+
+## Changing the page
+
+Change `web/page.html`, then run `python3 tools/build_page.py`, commit and push to `main`.
+The Pages workflow deploys it in about a minute.
 
 ## Hosting on GitHub Pages (one time)
 

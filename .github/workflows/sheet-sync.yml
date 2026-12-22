@@ -1,0 +1,73 @@
+# Every 15 minutes, reads the Google Sheet and, if anything changed, updates the site data and publishes it.
+# The sheet's link is kept in the GOOGLE_SHEET_URL secret (Settings > Secrets and variables > Actions), never in the repo.
+# The sheet must be shared as "Anyone with the link: Viewer".
+name: Update from the Google Sheet
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: sheet-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the sheet
+        id: sheet
+        env:
+          SHEET_URL: ${{ secrets.GOOGLE_SHEET_URL }}
+        run: |
+          if [ -z "$SHEET_URL" ]; then echo "No GOOGLE_SHEET_URL secret yet, nothing to do."; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          id=$(printf '%s' "$SHEET_URL" | sed -nE 's#.*/spreadsheets/d/([A-Za-z0-9_-]+).*#\1#p')
+          if [ -z "$id" ]; then echo "GOOGLE_SHEET_URL is not a Google Sheets link."; exit 1; fi
+          echo "::add-mask::$id"
+          # keep the link out of the log: no -v, and curl's error text has no URL
+          curl -fsSL --retry 3 "https://docs.google.com/spreadsheets/d/$id/export?format=xlsx" -o "$RUNNER_TEMP/sheet.xlsx" \
+            || echo "Google did not send the sheet (is it shared as Anyone with the link?)" > import-error.txt
+
+      - uses: actions/setup-python@v5
+        if: steps.sheet.outputs.skip != '1'
+        with:
+          python-version: '3.12'
+
+      - name: Update the site data
+        if: steps.sheet.outputs.skip != '1'
+        run: |
+          pip install --quiet pillow openpyxl
+          if [ ! -f import-error.txt ]; then
+            # exit code 2 = the sheet looked broken: nothing changed, the reason is in import-error.txt
+            python3 tools/import_sheet.py "$RUNNER_TEMP/sheet.xlsx" || [ $? -eq 2 ]
+          fi
+          if ! git diff --quiet -- site/data.js && [ -f tools/build_xlsx.py ]; then python3 tools/build_xlsx.py; fi
+
+      - name: Publish
+        if: steps.sheet.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data site
+          if git diff --cached --quiet; then echo "The sheet has not changed."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Update the site from the Google Sheet"
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main
+          # a push made with the workflow's token does not start other workflows, so start the deploy here
+          gh workflow run pages.yml --ref main
+
+      - name: Report missing data
+        if: steps.sheet.outputs.skip != '1'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/report_gaps.py import-error.txt
