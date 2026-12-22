@@ -7,3 +7,4 @@ HEAD = """<!doctype html>
 page = open("web/page.html", encoding="utf-8").read()
 cut = page.index("</style>") + len("</style>")
 open("site/index.html", "w", encoding="utf-8").write(HEAD + page[:cut] + "\n</head><body>\n" + page[cut:] + "\n</body></html>\n")
+import runpy; runpy.run_path("tools/build_sw.py")

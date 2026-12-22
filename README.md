@@ -24,8 +24,10 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 | `tools/build_data.py` | Groups the rows into cards and writes `site/data.js` (rules in `tools/sitedata.py`). |
 | `tools/export_sheet.py` | Writes the current data as an .xlsx laid out for the Google Sheet (to start or rebuild the sheet). |
 | `tools/report_gaps.py` | Keeps the "Missing data on the site" issue up to date. |
-| `tools/build_page.py` | Wraps `web/page.html` into `site/index.html`. |
 | `.github/workflows/sheet-sync.yml` | Every 15 minutes: reads the sheet and publishes any change. |
+| `tools/build_page.py` | Wraps `web/page.html` into `site/index.html`, then runs `build_sw.py`. |
+| `web/sw.js`, `tools/build_sw.py` | The offline service worker. `build_sw.py` writes `site/sw.js` with a hash of every file in `site/`, so each deploy that changes data or photos makes installed apps refresh their saved copy. |
+| `site/manifest.webmanifest` | Lets the site be added to a Home Screen or Dock and open full screen like an app. |
 | `.github/workflows/pages.yml` | Publishes `site/` to GitHub Pages on every push to `main`. |
 
 ## Updating the cars: the Google Sheet
@@ -58,7 +60,16 @@ Google Drive, open it with Google Sheets (File > Save as Google Sheets), share i
 ## Changing the page
 
 Change `web/page.html`, then run `python3 tools/build_page.py`, commit and push to `main`.
-The Pages workflow deploys it in about a minute.
+The Pages workflow runs `tools/build_sw.py` and deploys it in about a minute.
+
+## As an app (PWA)
+
+The site can be installed: Share > Add to Home Screen on iPhone, File > Add to Dock in Safari on a Mac, or the
+install button in Chrome's address bar. It opens full screen and works offline. The page and `data.js` always
+come from the network first (the saved copy is used offline or after 4 seconds), so new car data shows on the
+next launch after a deploy. An installed app also saves the larger detail photos; a browser tab saves only the
+card photos. On iPhone a Home Screen app keeps its own storage, separate from Safari, so picks made in Safari
+don't carry over.
 
 ## Hosting on GitHub Pages (one time)
 
