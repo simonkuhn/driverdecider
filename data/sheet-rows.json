@@ -45,7 +45,8 @@
 "Engine",
 "Transmission",
 "Drive",
-"Site trim label"
+"Site trim label",
+"Priced trim"
 ],
 "2": [
 "Acura",
@@ -93,7 +94,8 @@ null,
 "2.0L 4-cyl",
 "5-speed automatic",
 "Front-wheel drive",
-null
+null,
+"2.0L, 4-door sedan"
 ],
 "3": [
 "Acura",
@@ -141,7 +143,8 @@ null,
 "2.0L 4-cyl",
 "5-speed automatic",
 "Front-wheel drive",
-null
+null,
+"2.0L, 4-door sedan"
 ],
 "4": [
 "Acura",
@@ -189,7 +192,8 @@ null,
 "2.0L 4-cyl",
 "5-speed automatic",
 "Front-wheel drive",
-null
+null,
+"Base, 4-door sedan"
 ],
 "5": [
 "Honda",
@@ -237,7 +241,8 @@ null,
 "1.8L 4-cyl",
 "CVT",
 "Front-wheel drive",
-null
+null,
+"LX, 4-door sedan"
 ],
 "6": [
 "Honda",
@@ -285,7 +290,8 @@ null,
 "2.4L 4-cyl",
 "CVT",
 "Front-wheel drive",
-null
+null,
+"LX, 4-door sedan"
 ],
 "7": [
 "Honda",
@@ -333,7 +339,8 @@ null,
 "1.8L 4-cyl",
 "5-speed automatic",
 "Front-wheel drive",
-null
+null,
+"LX, 4-door sedan"
 ],
 "8": [
 "Honda",
@@ -381,7 +388,8 @@ null,
 "1.8L 4-cyl",
 "CVT",
 "Front-wheel drive",
-null
+null,
+"LX, 4-door sedan"
 ],
 "9": [
 "Honda",
@@ -429,7 +437,8 @@ null,
 "2.4L 4-cyl",
 "CVT",
 "Front-wheel drive",
-null
+null,
+"LX, 4-door sedan"
 ],
 "10": [
 "Honda",
@@ -477,7 +486,8 @@ null,
 "2.4L 4-cyl",
 "CVT",
 "Front-wheel drive",
-null
+null,
+"LX, 4-door sedan"
 ],
 "11": [
 "Mazda",
@@ -525,7 +535,8 @@ null,
 "2.0L 4-cyl",
 "6-speed automatic",
 "Rear-wheel drive",
-null
+null,
+"Sport, 2-door convertible"
 ],
 "12": [
 "Mazda",
@@ -573,7 +584,8 @@ null,
 "2.0L 4-cyl",
 "6-speed automatic",
 "Rear-wheel drive",
-null
+null,
+"Sport, 2-door convertible"
 ],
 "13": [
 "Mazda",
@@ -621,7 +633,8 @@ null,
 "2.0L 4-cyl",
 "6-speed automatic",
 "Rear-wheel drive",
-null
+null,
+"Sport, 2-door convertible"
 ],
 "14": [
 "Mazda",
@@ -669,7 +682,8 @@ null,
 "2.0L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"i SV, 4-door sedan"
 ],
 "15": [
 "Mazda",
@@ -717,7 +731,8 @@ null,
 "2.0L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"i Sport, 4-door hatchback"
 ],
 "16": [
 "Mazda",
@@ -765,7 +780,8 @@ null,
 "2.5L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"s Touring, 4-door hatchback"
 ],
 "17": [
 "Mazda",
@@ -813,7 +829,8 @@ null,
 "2.5L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"s Touring, 4-door sedan"
 ],
 "18": [
 "Mazda",
@@ -861,7 +878,8 @@ null,
 "2.5L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"i Sport, 4-door sedan"
 ],
 "19": [
 "Mazda",
@@ -909,7 +927,8 @@ null,
 "2.0L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"i Sport, 4-door hatchback"
 ],
 "20": [
 "Mazda",
@@ -957,7 +976,8 @@ null,
 "2.0L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"i SV, 4-door sedan"
 ],
 "21": [
 "Mazda",
@@ -1005,7 +1025,8 @@ null,
 "2.5L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"s Touring, 4-door sedan"
 ],
 "22": [
 "Mazda",
@@ -1053,7 +1074,8 @@ null,
 "2.5L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"s Touring, 4-door hatchback"
 ],
 "23": [
 "Mazda",
@@ -1101,7 +1123,8 @@ null,
 "2.0L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"i Sport, 4-door hatchback"
 ],
 "24": [
 "Mazda",
@@ -1149,7 +1172,8 @@ null,
 "2.5L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"i Sport, 4-door sedan"
 ],
 "25": [
 "Mazda",
@@ -1197,7 +1221,8 @@ null,
 "2.0L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"i Sport, 4-door sedan"
 ],
 "26": [
 "Mazda",
@@ -1245,7 +1270,8 @@ null,
 "2.5L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"s Touring, 4-door sedan"
 ],
 "27": [
 "Mazda",
@@ -1293,7 +1319,8 @@ null,
 "2.0L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"Sport, 4-door hatchback"
 ],
 "28": [
 "Mazda",
@@ -1341,7 +1368,8 @@ null,
 "2.5L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"i Sport, 4-door sedan"
 ],
 "29": [
 "MINI",
@@ -1389,7 +1417,8 @@ null,
 "1.6L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"Cooper, 2-door hatchback"
 ],
 "30": [
 "MINI",
@@ -1437,7 +1466,8 @@ null,
 "1.6L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"Cooper S, 2-door hatchback"
 ],
 "31": [
 "MINI",
@@ -1485,7 +1515,8 @@ null,
 "1.6L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"Cooper, 2-door hatchback"
 ],
 "32": [
 "MINI",
@@ -1533,7 +1564,8 @@ null,
 "1.6L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"Cooper S, 2-door hatchback"
 ],
 "33": [
 "MINI",
@@ -1581,7 +1613,8 @@ null,
 "1.6L 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"Cooper, 2-door hatchback"
 ],
 "34": [
 "MINI",
@@ -1629,7 +1662,8 @@ null,
 "1.6L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"Cooper S, 2-door hatchback"
 ],
 "35": [
 "Scion",
@@ -1677,7 +1711,8 @@ null,
 "1.8L 4-cyl",
 "CVT",
 "Front-wheel drive",
-null
+null,
+"Base, 4-door hatchback"
 ],
 "36": [
 "Subaru",
@@ -1725,7 +1760,8 @@ null,
 "2.0L flat-4",
 "CVT",
 "All-wheel drive",
-"Hatchback"
+"Hatchback",
+"2.0i, 4-door hatchback"
 ],
 "37": [
 "Subaru",
@@ -1773,7 +1809,8 @@ null,
 "2.0L flat-4",
 "CVT",
 "All-wheel drive",
-null
+null,
+"2.0i, 4-door sedan"
 ],
 "38": [
 "Subaru",
@@ -1821,7 +1858,8 @@ null,
 "2.0L flat-4",
 "CVT",
 "All-wheel drive",
-"Sedan"
+"Sedan",
+"2.0i, 4-door sedan"
 ],
 "39": [
 "Subaru",
@@ -1869,7 +1907,8 @@ null,
 "2.5L flat-4",
 "CVT",
 "All-wheel drive",
-null
+null,
+"2.5i, 4-door sedan"
 ],
 "40": [
 "Subaru",
@@ -1917,7 +1956,8 @@ null,
 "2.5L flat-4",
 "CVT",
 "All-wheel drive",
-null
+null,
+"2.5i, 4-door sedan"
 ],
 "41": [
 "Subaru",
@@ -1965,7 +2005,8 @@ null,
 "2.0L flat-4",
 "CVT",
 "All-wheel drive",
-null
+null,
+"2.0i, 4-door sedan"
 ],
 "42": [
 "Toyota",
@@ -2013,7 +2054,8 @@ null,
 "1.5L 4-cyl",
 "4-speed automatic",
 "Front-wheel drive",
-null
+null,
+"L, 2-door hatchback"
 ],
 "43": [
 "Toyota",
@@ -2061,7 +2103,8 @@ null,
 "1.5L 4-cyl",
 "4-speed automatic",
 "Front-wheel drive",
-null
+null,
+"L, 2-door hatchback"
 ],
 "44": [
 "Toyota",
@@ -2109,7 +2152,8 @@ null,
 "1.5L 4-cyl",
 "4-speed automatic",
 "Front-wheel drive",
-null
+null,
+"L, 2-door hatchback"
 ],
 "45": [
 "Toyota",
@@ -2157,7 +2201,8 @@ null,
 "1.5L 4-cyl",
 "4-speed automatic",
 "Front-wheel drive",
-null
+null,
+"L, 2-door hatchback"
 ],
 "46": [
 "Toyota",
@@ -2205,7 +2250,8 @@ null,
 "1.5L 4-cyl",
 "4-speed automatic",
 "Front-wheel drive",
-null
+null,
+"L, 2-door hatchback"
 ],
 "47": [
 "Toyota",
@@ -2253,7 +2299,8 @@ null,
 "1.5L 4-cyl",
 "4-speed automatic",
 "Front-wheel drive",
-null
+null,
+"L, 2-door hatchback"
 ],
 "48": [
 "Toyota",
@@ -2301,7 +2348,8 @@ null,
 "1.5L 4-cyl",
 "4-speed automatic",
 "Front-wheel drive",
-null
+null,
+"L, 2-door hatchback"
 ],
 "49": [
 "Toyota",
@@ -2349,7 +2397,8 @@ null,
 "1.8L 4-cyl",
 "4-speed automatic",
 "Front-wheel drive",
-null
+null,
+"L, 4-door sedan"
 ],
 "50": [
 "Toyota",
@@ -2397,7 +2446,8 @@ null,
 "1.8L 4-cyl",
 "4-speed automatic",
 "Front-wheel drive",
-null
+null,
+"L, 4-door sedan"
 ],
 "51": [
 "Toyota",
@@ -2445,7 +2495,8 @@ null
 "1.8L 4-cyl",
 "CVT",
 "Front-wheel drive",
-null
+null,
+"LE, 4-door sedan"
 ],
 "52": [
 "Toyota",
@@ -2493,7 +2544,8 @@ null,
 "1.8L 4-cyl hybrid",
 "CVT",
 "Front-wheel drive",
-null
+null,
+"Two, 4-door hatchback"
 ],
 "53": [
 "Toyota",
@@ -2541,7 +2593,8 @@ null,
 "1.8L 4-cyl hybrid",
 "CVT",
 "Front-wheel drive",
-null
+null,
+"Two, 4-door hatchback"
 ],
 "54": [
 "Toyota",
@@ -2589,7 +2642,8 @@ null,
 "1.8L 4-cyl hybrid",
 "CVT",
 "Front-wheel drive",
-null
+null,
+"Two, 4-door hatchback"
 ],
 "55": [
 "Toyota",
@@ -2637,7 +2691,8 @@ null,
 "1.5L 4-cyl hybrid",
 "CVT",
 "Front-wheel drive",
-null
+null,
+"One, 4-door hatchback"
 ],
 "56": [
 "Volkswagen",
@@ -2685,7 +2740,8 @@ null,
 "2.5L 5-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"2.5L Entry, 2-door hatchback"
 ],
 "57": [
 "Volkswagen",
@@ -2733,7 +2789,8 @@ null,
 "1.8L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"1.8T SE, 4-door sedan"
 ],
 "58": [
 "Volkswagen",
@@ -2781,7 +2838,8 @@ null,
 "2.5L 5-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"2.5L Entry, 2-door hatchback"
 ],
 "59": [
 "Volkswagen",
@@ -2829,7 +2887,8 @@ null,
 "1.8L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"1.8T S, 4-door sedan"
 ],
 "60": [
 "Volkswagen",
@@ -2877,7 +2936,8 @@ null,
 "1.8L turbo 4-cyl (2.5L 5-cyl on early builds)",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"1.8T Entry, 2-door hatchback"
 ],
 "61": [
 "Volkswagen",
@@ -2925,7 +2985,8 @@ null,
 "1.8L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"S, 4-door hatchback"
 ],
 "62": [
 "Volkswagen",
@@ -2973,7 +3034,8 @@ null,
 "1.8L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"SE, 4-door hatchback"
 ],
 "63": [
 "Volkswagen",
@@ -3021,7 +3083,8 @@ null,
 "1.8L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"1.8T S, 4-door sedan"
 ],
 "64": [
 "Volkswagen",
@@ -3069,7 +3132,8 @@ null,
 "1.8L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"TSI S, 4-door hatchback"
 ],
 "65": [
 "Volkswagen",
@@ -3117,7 +3181,8 @@ null,
 "1.8L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"TSI SE, 4-door hatchback"
 ],
 "66": [
 "Volkswagen",
@@ -3165,7 +3230,8 @@ null,
 "1.8L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"1.8T S, 4-door sedan"
 ],
 "67": [
 "Volkswagen",
@@ -3213,7 +3279,8 @@ null,
 "1.4L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"1.4T SE, 4-door sedan"
 ],
 "68": [
 "Volkswagen",
@@ -3261,7 +3328,8 @@ null,
 "1.8L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"TSI S, 4-door hatchback"
 ],
 "69": [
 "Volkswagen",
@@ -3309,7 +3377,8 @@ null,
 "1.8L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"TSI SE, 4-door hatchback"
 ],
 "70": [
 "Volkswagen",
@@ -3357,7 +3426,8 @@ null,
 "1.8L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-"Base 2-door"
+"Base 2-door",
+"TSI, 2-door hatchback"
 ],
 "71": [
 "Volkswagen",
@@ -3405,7 +3475,8 @@ null,
 "1.4L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"1.4T SE, 4-door sedan"
 ],
 "72": [
 "Volkswagen",
@@ -3453,7 +3524,8 @@ null,
 "1.4L turbo 4-cyl",
 "6-speed automatic",
 "Front-wheel drive",
-null
+null,
+"1.4T SE, 4-door sedan"
 ],
 "73": [
 "Subaru",
@@ -3501,7 +3573,8 @@ null,
 "2.0L flat-4",
 "CVT",
 "All-wheel drive",
-null
+null,
+"2.0i, 4-door sedan"
 ],
 "74": [
 "Subaru",
@@ -3549,7 +3622,8 @@ null,
 "2.0L flat-4",
 "CVT",
 "All-wheel drive",
-null
+null,
+"2.0i, 4-door sedan"
 ],
 "75": [
 "BMW",
@@ -3597,6 +3671,7 @@ null,
 "3.0L turbo 6-cyl",
 "6-speed automatic",
 "All-wheel drive",
-"xDrive35i M Sport"
+"xDrive35i M Sport",
+null
 ]
 }
