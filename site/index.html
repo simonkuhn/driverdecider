@@ -454,6 +454,7 @@ dialog.detail::backdrop { background: rgb(8 10 12 / .62); }
 .kbbr { display: block; margin-top: 6px; font-size: .88rem; color: var(--muted); }
 .kbbr span { display: block; color: var(--ink); }
 .kbbr b { font-weight: 600; }
+.kbbr b.pt { color: var(--ink); }
 .shop { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 10px; background: var(--accent-fill);
   color: var(--accent-ink); font-weight: 700; text-decoration: none; padding: 10px 16px; text-align: center; margin-top: 12px; }
 .links { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1148,7 +1149,7 @@ const ROW_FIELDS = (c, r) => {
   const y = r.Year, sale = r["Number for sale (Autotrader)"];
   return [
     ["Price", `<span class="big">${money(r["KBB private party $"])}</span> ${r.asking ? '<span class="src">Asking price</span>' + kbbRanges(r, c, y) : a(L.kbb(c, y), '<span class="src">KBB</span>')}` +
-      (!r.asking && r["Priced trim"] ? `<span class="kbbr">Priced as<span>${esc(r["Priced trim"])}</span></span>` : ""), priceTip(r)],
+      (r.asking ? "" : `<span class="kbbr">${r["Priced trim"] ? `Priced as <b class="pt">${esc(r["Priced trim"])}</b>, at` : "Priced at"} KBB's typical mileage for a ${r.Year}</span>`), priceTip(r)],
     ["5-year cost", `<span class="cost2">${money(r["5-year cost $"])}<span class="src">without insurance</span></span>` +
       `<span class="cost2">${r._withIns != null ? money(r._withIns) : "No quote yet"}<span class="src">with insurance</span></span>` + costBreak(r), costTip(r)],
     ["Insurance", typeof r["Annual insurance $"] === "number" ? money(r["Annual insurance $"]) + ' a year <span class="src">Geico</span>' : "No quote yet", INS_TIP],
@@ -1199,7 +1200,7 @@ const kbbRanges = (r, c, y) => (r.kbbRanges || []).length ? `<span class="kbbr">
   r.kbbRanges.map(([k, lo, hi]) => `<span>${esc(k)} <b>${money(lo)}–${money(hi).slice(1)}</b></span>`).join("") + "</span>" : " " + a(L.kbb(c, y), '<span class="src">KBB value</span>');
 const milesTip = (r) => { if (r.asking) return `This car's odometer: about ${num(r["Est. miles"])} miles.`; return `Estimated at 12,000 miles a year since the start of ${r.Year}: about ${num(r["Est. miles"])} miles today. The price is not adjusted to this figure: Kelley Blue Book uses its own typical mileage for the year.`; };
 const priceTip = (r) => r.asking ? "The seller's asking price for this one car. The Kelley Blue Book ranges under it are for this car's mileage."
-  : `Kelley Blue Book (KBB) private-party value for a car in Very Good condition in San Francisco${r["Priced trim"] ? ", priced as the " + r["Priced trim"] : ""}. ` +
+  : `Kelley Blue Book (KBB) private-party value for a car in Very Good condition in San Francisco${r["Priced trim"] ? ". The version priced is the " + r["Priced trim"] : ""}. ` +
     `KBB prices it at the mileage it treats as typical for a ${r.Year}: a car with fewer miles is worth more, and one with more is worth less.`;
 const vlabel = (r) => r.variant ? `${r.Year} ${r.variant}` : String(r.Year);
 // a version's name in the address (car=golf&vi=2015.se), so a link still opens the same version after rows are added or removed
