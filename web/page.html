@@ -1,7 +1,8 @@
 <title>Driver Decider</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Used first cars between $5,000 and $11,000, compared on price, safety, reliability and running costs.">
-<meta name="theme-color" content="#f2f3f1">
+<meta name="theme-color" content="#f2f3f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111416" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Driver Decider">
 <meta property="og:title" content="Driver Decider">
@@ -18,6 +19,11 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Decider">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>/* #dark or #light in the address forces a theme (used by the layout preview) */ try { const m = location.hash.match(/^#(dark|light)$/); if (m) document.documentElement.dataset.theme = m[1]; } catch {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1212,6 +1218,12 @@ if (FROM_URL) {
   $("shsave").addEventListener("click", () => { viewing = false; save(); saveUi(); saveClosed(); sb.hidden = true; });
   $("shmine").addEventListener("click", () => { location.href = location.pathname + location.hash; });
   const car = Q.get("car"); if (car && CARS.some((c) => c.id === car)) openDetail(car, Q.has("vi") ? +Q.get("vi") || 0 : undefined);
+}
+// offline support (sw.js); an installed app also saves every detail photo so cars open without a connection
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then((r) => {
+    if (navigator.standalone || matchMedia("(display-mode: standalone)").matches) r.active?.postMessage("warm");
+  }).catch(() => {});
 }
 // keep section jumps clear of the sticky filter bar
 try { const f = document.querySelector(".filters"); new ResizeObserver(() => document.documentElement.style.setProperty("--fh", f.offsetHeight + "px")).observe(f); } catch {}
