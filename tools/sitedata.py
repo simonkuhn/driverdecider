@@ -72,6 +72,9 @@ WATCHED = ["KBB private party $", "Annual repair cost $", "Annual insurance $", 
     "CR owner satisfaction (0-100)", "NHTSA stars", "IIHS award", "Combined MPG", "Number for sale (Autotrader)",
     "Horsepower", "Curb weight (lb)", "Reliability (High/Med/Low)", "Safety level (High/Med/Low)", "Summary",
     "Engine", "Transmission", "Drive"]
+# Also reported when blank, except on a row priced at a seller's asking price (its Notes say "asking price"):
+# what KBB's price is for. Without "Priced miles" the page silently falls back to 12,000 miles a year.
+WATCHED_KBB = ["Priced trim", "Priced miles"]
 
 
 def blank(v):
@@ -225,6 +228,12 @@ def gaps(groups, problems):
     out = []
     for n, x, why in problems:
         out.append(dict(row=n, car=label(x), what=why))
+    # a whole column gone is one line, not one per row
+    have = {k for _, rs in groups for _, x in rs for k in x}
+    for k in WATCHED_KBB:
+        if k not in have:
+            out.append(dict(car='Comparison tab', what=f'the "{k}" column is missing' +
+                (', so Est. miles falls back to 12,000 miles a year' if k == 'Priced miles' else '')))
     for card, rs in groups:
         if card.get('placeholder'):
             out.append(dict(card=card['id'], car=card['brand'] + ' ' + card['title'] + ', ' + card['gen'],
@@ -233,6 +242,8 @@ def gaps(groups, problems):
             out.append(dict(card=card['id'], car=card['brand'] + ' ' + card['title'] + ', ' + card['gen'], what=msg))
         for n, x in rs:
             miss = [k for k in WATCHED if blank(x.get(k))]
+            if 'asking price' not in str(x.get('Notes') or ''):
+                miss += [k for k in WATCHED_KBB if k in have and blank(x.get(k))]
             if miss: out.append(dict(row=n, car=label(x), what='empty: ' + ', '.join(miss), cells=miss))
             wrong = gen_mismatch(card, x)
             if wrong: out.append(dict(row=n, car=label(x), what=wrong))
