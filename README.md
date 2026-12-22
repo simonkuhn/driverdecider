@@ -19,7 +19,9 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 | `site/` | What GitHub Pages publishes: `index.html` (made from `web/page.html`), `data.js`, `img/`. |
 | `data/sheet-rows.json` | The Comparison sheet's cells, as read from the Claude Sheet. |
 | `tools/build_data.py` | Groups the sheet rows into generations and writes `site/data.js` and the resized photos. |
-| `tools/build_page.py` | Wraps `web/page.html` into `site/index.html`. |
+| `tools/build_page.py` | Wraps `web/page.html` into `site/index.html`, then runs `build_sw.py`. |
+| `web/sw.js`, `tools/build_sw.py` | The offline service worker. `build_sw.py` writes `site/sw.js` with a hash of every file in `site/`, so each deploy that changes data or photos makes installed apps refresh their saved copy. |
+| `site/manifest.webmanifest` | Lets the site be added to a Home Screen or Dock and open full screen like an app. |
 | `.github/workflows/pages.yml` | Publishes `site/` to GitHub Pages on every push to `main`. |
 
 ## Updating
@@ -27,7 +29,16 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 1. Change the page in `web/page.html`, then run `python3 tools/build_page.py`.
 2. When the sheet changes, refresh `data/sheet-rows.json` and run `python3 tools/build_data.py`
    (needs Pillow, and reads the full-size photos from the project's `car-comparison/photos` folder).
-3. Commit and push to `main`. The Pages workflow deploys it in about a minute.
+3. Commit and push to `main`. The Pages workflow runs `tools/build_sw.py` and deploys it in about a minute.
+
+## As an app (PWA)
+
+The site can be installed: Share > Add to Home Screen on iPhone, File > Add to Dock in Safari on a Mac, or the
+install button in Chrome's address bar. It opens full screen and works offline. The page and `data.js` always
+come from the network first (the saved copy is used offline or after 4 seconds), so new car data shows on the
+next launch after a deploy. An installed app also saves the larger detail photos; a browser tab saves only the
+card photos. On iPhone a Home Screen app keeps its own storage, separate from Safari, so picks made in Safari
+don't carry over.
 
 ## Hosting on GitHub Pages (one time)
 

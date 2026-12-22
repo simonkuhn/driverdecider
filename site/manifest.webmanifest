@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Driver Decider",
+  "short_name": "Decider",
+  "description": "Used first cars between $5,000 and $11,000, compared on price, safety, reliability and running costs.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111416",
+  "theme_color": "#2a2e31",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
