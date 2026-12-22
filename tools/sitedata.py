@@ -28,12 +28,23 @@ PICK = "Top pick"
 
 def header(head):
     """The Comparison header with the pick column under its current name. The column was once named after
-    its owner ("<name>'s pick"); a sheet that still has that header keeps working."""
-    old = lambda h: isinstance(h, str) and re.fullmatch(r"\S+['’]s pick", h.strip(), re.I)
-    new = lambda h: isinstance(h, str) and h.strip().lower() == PICK.lower()
+    its owner ("<name>'s pick"); a sheet that still has that header keeps working, and so does a header typed
+    a little differently (Top Pick, Top picks, Top-pick)."""
+    old = lambda h: isinstance(h, str) and re.fullmatch(r"\S+['’]s picks?", h.strip(), re.I)
+    new = lambda h: isinstance(h, str) and re.sub(r'[^a-z]', '', h.lower()) in ('toppick', 'toppicks')
     if any(new(h) for h in head):  # the renamed column is there: an old one left beside it stays off the site
         return [PICK if new(h) else '#' + h if old(h) else h for h in head]
     return [PICK if old(h) else h for h in head]
+
+
+def near(name, head):
+    """A header in the sheet that looks like a missing column's name, to say so in the error."""
+    import difflib
+    have = [h for h in head if isinstance(h, str) and h not in S_KNOWN]
+    key = lambda t: re.sub(r'[^a-z0-9]', '', t.lower())
+    hit = [h for h in have if key(h) == key(name)] or difflib.get_close_matches(name, have, n=1, cutoff=0.6)
+    if not hit and name == PICK: hit = [h for h in have if 'pick' in h.lower()][:1]
+    return hit[0] if hit else None
 
 
 def extras(head):

@@ -49,7 +49,9 @@ def read_comparison(ws):
     it = ws.iter_rows(values_only=True)
     head = S.header([cell(h) for h in next(it, [])])
     missing = [c for c in S.COLUMNS if c not in head]
-    if missing: raise Stop('The Comparison tab is missing these columns (renamed or deleted?): ' + ', '.join(missing))
+    if missing:
+        said = [c + (f' (the sheet has "{S.near(c, head)}": rename it to "{c}")' if S.near(c, head) else '') for c in missing]
+        raise Stop('The Comparison tab is missing these columns (renamed or deleted?): ' + ', '.join(said))
     # '#' columns are never copied: they stay in the sheet only
     cols = S.COLUMNS + ([S.TRIM] if S.TRIM in head else []) + S.extras(head)
     dup = sorted({h for h in cols if cols.count(h) > 1})
