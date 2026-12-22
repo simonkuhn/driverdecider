@@ -24,12 +24,14 @@
    2013,
    2014
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2013_Acura_ILX_2.4_--_07-13-2012.JPG",
+  "intSrc": "https://cars.usnews.com/cars-trucks/acura/ilx/2013/photos-interior",
   "extFile": "img/acura-ilx_ext.jpg",
   "cardFile": "img/acura-ilx_card.jpg",
   "intFile": "img/acura-ilx_int.jpg",
   "tone": "#2b2d23",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2013_Acura_ILX_2.4_--_07-13-2012.JPG",
-  "intSrc": "https://cars.usnews.com/cars-trucks/acura/ilx/2013/photos-interior"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "civic",
@@ -57,12 +59,14 @@
    2014,
    2015
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2015_Honda_Civic_LX_Sedan_in_Alabaster_Silver_Metallic%2C_front_left.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:2013%E2%80%932015_Honda_Civic_EX-L_interior_%28United_States%29.jpg",
   "extFile": "img/civic-9_ext.jpg",
   "cardFile": "img/civic-9_card.jpg",
   "intFile": "img/civic-9_int.jpg",
   "tone": "#2e3521",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2015_Honda_Civic_LX_Sedan_in_Alabaster_Silver_Metallic%2C_front_left.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:2013%E2%80%932015_Honda_Civic_EX-L_interior_%28United_States%29.jpg"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "accord",
@@ -89,12 +93,14 @@
    2014,
    2015
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2013_Honda_Accord_LX_sedan_in_White_Orchard_Pearl%2C_front_right%2C_04-26-2025.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:Interior_of_Honda_Accord_%289th_gen%29_in_Sanya%2C_Yangjiang%2C_GD.jpg",
   "extFile": "img/accord-9_ext.jpg",
   "cardFile": "img/accord-9_card.jpg",
   "intFile": "img/accord-9_int.jpg",
   "tone": "#323435",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2013_Honda_Accord_LX_sedan_in_White_Orchard_Pearl%2C_front_right%2C_04-26-2025.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:Interior_of_Honda_Accord_%289th_gen%29_in_Sanya%2C_Yangjiang%2C_GD.jpg"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "miata",
@@ -120,12 +126,14 @@
   "csYears": [
    2011
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:Mazda_MX-5_Roadster_%28III%2C_Facelift%29_%E2%80%93_Frontansicht%2C_1._Mai_2012%2C_D%C3%BCsseldorf.jpg",
+  "intSrc": "",
   "extFile": "img/mazda-miata_ext.jpg",
   "cardFile": "img/mazda-miata_card.jpg",
   "intFile": "img/mazda-miata_int.jpg",
   "tone": "#272a21",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:Mazda_MX-5_Roadster_%28III%2C_Facelift%29_%E2%80%93_Frontansicht%2C_1._Mai_2012%2C_D%C3%BCsseldorf.jpg",
-  "intSrc": ""
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "mazda3s",
@@ -152,12 +160,14 @@
    2015,
    2016
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:Mazda3_Sedan_%28BM%29_Washington_DC_Metro_Area%2C_USA_%282%29.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:Mazda3_BM_Hatchback_Sports-Line_2.2_SKYACTIV-D_150_Automatik_Cockpit_Innenraum_Interieur.JPG",
   "extFile": "img/mazda3-bm-sedan_ext.jpg",
   "cardFile": "img/mazda3-bm-sedan_card.jpg",
   "intFile": "img/mazda3-bm_int.jpg",
   "tone": "#2d343c",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:Mazda3_Sedan_%28BM%29_Washington_DC_Metro_Area%2C_USA_%282%29.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:Mazda3_BM_Hatchback_Sports-Line_2.2_SKYACTIV-D_150_Automatik_Cockpit_Innenraum_Interieur.JPG"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "mazda3h",
@@ -184,12 +194,14 @@
    2015,
    2016
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2015_Mazda3_i_Sport_5-door%2C_front_left%2C_10-29-2023.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:Mazda3_BM_Hatchback_Sports-Line_2.2_SKYACTIV-D_150_Automatik_Cockpit_Innenraum_Interieur.JPG",
   "extFile": "img/mazda3-bm_ext.jpg",
   "cardFile": "img/mazda3-bm_card.jpg",
   "intFile": "img/mazda3-bm_int.jpg",
   "tone": "#2e343b",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2015_Mazda3_i_Sport_5-door%2C_front_left%2C_10-29-2023.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:Mazda3_BM_Hatchback_Sports-Line_2.2_SKYACTIV-D_150_Automatik_Cockpit_Innenraum_Interieur.JPG"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "mazda6",
@@ -217,12 +229,14 @@
    2015,
    2016
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2015_Mazda6_Grand_Touring%2C_front_left.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:Mazda_6_2013_interior_MIAS.JPG",
   "extFile": "img/mazda6-gj_ext.jpg",
   "cardFile": "img/mazda6-gj_card.jpg",
   "intFile": "img/mazda6-gj_int.jpg",
   "tone": "#3b1b23",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2015_Mazda6_Grand_Touring%2C_front_left.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:Mazda_6_2013_interior_MIAS.JPG"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "cooper",
@@ -246,12 +260,14 @@
   "cg": "d436",
   "csSlug": "bmw/mini",
   "csYears": [],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2011_Mini_Cooper_--_10-22-2010.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:Chicago_Auto_Show_2010_%284349059958%29.jpg",
   "extFile": "img/mini-r56_ext.jpg",
   "cardFile": "img/mini-r56_card.jpg",
   "intFile": "img/mini-r56_int.jpg",
   "tone": "#53161d",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2011_Mini_Cooper_--_10-22-2010.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:Chicago_Auto_Show_2010_%284349059958%29.jpg"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "coopers",
@@ -275,12 +291,14 @@
   "cg": "d436",
   "csSlug": "bmw/mini",
   "csYears": [],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2011_Mini_Cooper_S_--_10-22-2010.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:Mini_R56_Cooper_S_Cabrio_Darksilver_Interieur.JPG",
   "extFile": "img/mini-r56-s_ext.jpg",
   "cardFile": "img/mini-r56-s_card.jpg",
   "intFile": "img/mini-r56-s_int.jpg",
   "tone": "#511e24",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2011_Mini_Cooper_S_--_10-22-2010.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:Mini_R56_Cooper_S_Cabrio_Darksilver_Interieur.JPG"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "im",
@@ -304,12 +322,14 @@
   "cg": "d2319",
   "csSlug": "",
   "csYears": [],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2016_Scion_iM_in_Blizzard_Pearl%2C_front_left.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:Toyota_Auris_1.6_Life%2B_Cockpit.JPG",
   "extFile": "img/scion-im_ext.jpg",
   "cardFile": "img/scion-im_card.jpg",
   "intFile": "img/scion-im_int.jpg",
   "tone": "#43474d",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2016_Scion_iM_in_Blizzard_Pearl%2C_front_left.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:Toyota_Auris_1.6_Life%2B_Cockpit.JPG"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "impreza4",
@@ -335,12 +355,14 @@
   "csYears": [
    2014
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2012_Subaru_Impreza_sedan_--_2012_DC_front.JPG",
+  "intSrc": "",
   "extFile": "img/impreza-4_ext.jpg",
   "cardFile": "img/impreza-4_card.jpg",
   "intFile": "img/impreza-4_int.jpg",
   "tone": "#323942",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2012_Subaru_Impreza_sedan_--_2012_DC_front.JPG",
-  "intSrc": ""
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "impreza5",
@@ -364,12 +386,14 @@
   "cg": "d375",
   "csSlug": "subaru/impreza",
   "csYears": [],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2018_Subaru_Impreza_Premium_Plus%2C_Front_Left%2C_05-29-2020.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:Subaru_XV_2.0i-S_EyeSight_LHD_interior.jpg",
   "extFile": "img/impreza-5_ext.jpg",
   "cardFile": "img/impreza-5_card.jpg",
   "intFile": "img/impreza-5_int.jpg",
   "tone": "#2c3325",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2018_Subaru_Impreza_Premium_Plus%2C_Front_Left%2C_05-29-2020.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:Subaru_XV_2.0i-S_EyeSight_LHD_interior.jpg"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "legacy",
@@ -395,12 +419,14 @@
   "csYears": [
    2015
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:17_Subaru_Legacy_2.5i_Premium.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:Ray_Baldwin_Subaru_Stamford_NY_Auto_Show_015.JPG",
   "extFile": "img/legacy-6_ext.jpg",
   "cardFile": "img/legacy-6_card.jpg",
   "intFile": "img/legacy-6_int.jpg",
   "tone": "#26394c",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:17_Subaru_Legacy_2.5i_Premium.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:Ray_Baldwin_Subaru_Stamford_NY_Auto_Show_015.JPG"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "yaris",
@@ -428,12 +454,14 @@
    2013,
    2018
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2015_Toyota_Yaris_LE_in_Blue_Streak_Metallic%2C_Front_Left.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:2013_Toyota_Yaris_Interior_at_2013_CIAS.jpg",
   "extFile": "img/yaris-xp130_ext.jpg",
   "cardFile": "img/yaris-xp130_card.jpg",
   "intFile": "img/yaris-xp130_int.jpg",
   "tone": "#223044",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2015_Toyota_Yaris_LE_in_Blue_Streak_Metallic%2C_Front_Left.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:2013_Toyota_Yaris_Interior_at_2013_CIAS.jpg"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "corolla10",
@@ -460,12 +488,14 @@
    2012,
    2013
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:Toyota_Corolla_LE_--_12-26-2009.jpg",
+  "intSrc": "",
   "extFile": "img/corolla-e140_ext.jpg",
   "cardFile": "img/corolla-e140_card.jpg",
   "intFile": "img/corolla-e140_int.jpg",
   "tone": "#2d2b25",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:Toyota_Corolla_LE_--_12-26-2009.jpg",
-  "intSrc": ""
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "corolla11",
@@ -491,12 +521,14 @@
   "csYears": [
    2014
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2014_Toyota_Corolla_LE%2C_Front_Left%2C_04-07-2020.jpg",
+  "intSrc": "",
   "extFile": "img/corolla-e170_ext.jpg",
   "cardFile": "img/corolla-e170_card.jpg",
   "intFile": "img/corolla-e170_int.jpg",
   "tone": "#3c3e3c",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2014_Toyota_Corolla_LE%2C_Front_Left%2C_04-07-2020.jpg",
-  "intSrc": ""
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "prius",
@@ -522,12 +554,14 @@
   "csYears": [
    2014
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2012_Toyota_Prius_--_07-08-2012_1.jpg",
+  "intSrc": "",
   "extFile": "img/prius-xw30_ext.jpg",
   "cardFile": "img/prius-xw30_card.jpg",
   "intFile": "img/prius-xw30_int.jpg",
   "tone": "#401a1d",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2012_Toyota_Prius_--_07-08-2012_1.jpg",
-  "intSrc": ""
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "priusc",
@@ -551,12 +585,14 @@
   "cg": "d2127",
   "csSlug": "toyota/prius_c",
   "csYears": [],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2015_Toyota_Prius_c%2C_Front_Left%2C_04-27-2021.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:Toyota_Prius_C_Interior_Canada_Night.jpg",
   "extFile": "img/prius-c_ext.jpg",
   "cardFile": "img/prius-c_card.jpg",
   "intFile": "img/prius-c_int.jpg",
   "tone": "#2f3335",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2015_Toyota_Prius_c%2C_Front_Left%2C_04-27-2021.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:Toyota_Prius_C_Interior_Canada_Night.jpg"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "beetle",
@@ -582,12 +618,14 @@
   "csYears": [
    2014
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2013_Volkswagen_Beetle_2.5L%2C_front_left%2C_11-13-2022.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:Dashboard%2C_Volkswagen_Beetle_%28US%29_-_Flickr_-_skinnylawyer.jpg",
   "extFile": "img/vw-beetle-a5_ext.jpg",
   "cardFile": "img/vw-beetle-a5_card.jpg",
   "intFile": "img/vw-beetle-a5_int.jpg",
   "tone": "#46141c",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2013_Volkswagen_Beetle_2.5L%2C_front_left%2C_11-13-2022.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:Dashboard%2C_Volkswagen_Beetle_%28US%29_-_Flickr_-_skinnylawyer.jpg"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "jetta",
@@ -614,12 +652,14 @@
    2015,
    2016
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2016_Volkswagen_Jetta_S_TSI%2C_front_right%2C_09-02-2022.jpg",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:VW_Jetta_VI_1.2_TSI_Comfortline_Platinumgrey_Interieur.JPG",
   "extFile": "img/jetta-a6fl_ext.jpg",
   "cardFile": "img/jetta-a6fl_card.jpg",
   "intFile": "img/jetta-6_int.jpg",
   "tone": "#242e3b",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2016_Volkswagen_Jetta_S_TSI%2C_front_right%2C_09-02-2022.jpg",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:VW_Jetta_VI_1.2_TSI_Comfortline_Platinumgrey_Interieur.JPG"
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "passat",
@@ -647,12 +687,14 @@
    2016,
    2017
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2016_Volkswagen_Passat_SE%2C_front_4.4.23.jpg",
+  "intSrc": "",
   "extFile": "img/passat-nms-fl_ext.jpg",
   "cardFile": "img/passat-nms-fl_card.jpg",
   "intFile": "img/passat-nms_int.jpg",
   "tone": "#302b2b",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2016_Volkswagen_Passat_SE%2C_front_4.4.23.jpg",
-  "intSrc": ""
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "golf",
@@ -680,12 +722,14 @@
    2016,
    2017
   ],
+  "extSrc": "https://commons.wikimedia.org/wiki/File:2015_Volkswagen_Golf_Comfortline_5-Door_in_Deep_Black_Pearl%2C_front_left%2C_2025-09-06.jpg",
+  "intSrc": "",
   "extFile": "img/golf-mk7_ext.jpg",
   "cardFile": "img/golf-mk7_card.jpg",
   "intFile": "img/golf-mk7_int.jpg",
   "tone": "#34332e",
-  "extSrc": "https://commons.wikimedia.org/wiki/File:2015_Volkswagen_Golf_Comfortline_5-Door_in_Deep_Black_Pearl%2C_front_left%2C_2025-09-06.jpg",
-  "intSrc": ""
+  "placeholder": [],
+  "photoErrors": []
  },
  {
   "id": "x1",
@@ -709,11 +753,13 @@
   "cg": "d2160",
   "csSlug": "bmw/x1",
   "csYears": [],
+  "extSrc": "",
+  "intSrc": "https://commons.wikimedia.org/wiki/File:BMW_X1_sDrive_18i_interior.jpg",
   "extFile": "img/bmw-x1-e84_ext.jpg",
   "cardFile": "img/bmw-x1-e84_card.jpg",
   "intFile": "img/bmw-x1-e84_int.jpg",
   "tone": "#2a2d2e",
-  "extSrc": "",
-  "intSrc": "https://commons.wikimedia.org/wiki/File:BMW_X1_sDrive_18i_interior.jpg"
+  "placeholder": [],
+  "photoErrors": []
  }
 ]
