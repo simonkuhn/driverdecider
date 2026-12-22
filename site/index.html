@@ -632,30 +632,16 @@ const badge = (text, cls) => `<span class="b ${cls || ""}">${esc(lvl(text))}</sp
 const RANK = { High: 3, Med: 2, Low: 1 };
 
 // ---- links out ----
-const CR_MODEL = { mazda3: "3", mazda6: "6" };
-const NHTSA_MODEL = { ilx: "ILX", civic: "CIVIC", accord: "ACCORD", miata: "MX-5", mazda3s: "MAZDA3", mazda3h: "MAZDA3", mazda6: "MAZDA6",
-  cooper: "COOPER HARDTOP", coopers: "COOPER S HARDTOP", impreza4: "IMPREZA", impreza5: "IMPREZA", legacy: "LEGACY", yaris: "YARIS",
-  corolla10: "COROLLA", corolla11: "COROLLA", prius: "PRIUS", priusc: "PRIUS C", beetle: "BEETLE", jetta: "JETTA", passat: "PASSAT", golf: "GOLF", x1: "X1" };
-const CG = { ilx: "d2137", civic: "d586", accord: "d585", miata: "d221", mazda3s: "d214", mazda3h: "d214", mazda6: "d215", cooper: "d436", coopers: "d436",
-  im: "d2319", impreza4: "d375", impreza5: "d375", legacy: "d378", yaris: "d827", corolla10: "d295", corolla11: "d295", prius: "d15", priusc: "d2127",
-  beetle: "d201", jetta: "d200", passat: "d202", golf: "d198", x1: "d2160" };
-// carsurvey.org owner reviews: model slug, and the years that have their own page (checked 2026-11-19); other years link to the model page
-const CS = { ilx: ["acura/ilx", [2013, 2014]], civic: ["honda/civic", [2013, 2014, 2015]], accord: ["honda/accord", [2014, 2015]],
-  miata: ["mazda/mx5", [2011]], mazda3s: ["mazda/3", [2015, 2016]], mazda3h: ["mazda/3", [2015, 2016]], mazda6: ["mazda/6", [2014, 2015, 2016]],
-  cooper: ["bmw/mini", []], coopers: ["bmw/mini", []], impreza4: ["subaru/impreza", [2014]], impreza5: ["subaru/impreza", []],
-  legacy: ["subaru/legacy", [2015]], yaris: ["toyota/yaris", [2012, 2013, 2018]], corolla10: ["toyota/corolla", [2012, 2013]],
-  corolla11: ["toyota/corolla", [2014]], prius: ["toyota/prius", [2014]], priusc: ["toyota/prius_c", []], beetle: ["volkswagen/beetle", [2014]],
-  jetta: ["volkswagen/jetta", [2015, 2016]], passat: ["volkswagen/passat", [2015, 2016, 2017]], golf: ["volkswagen/golf", [2015, 2016, 2017]],
-  x1: ["bmw/x1", []] };
+// per-card link slugs (NHTSA model, CR model, CarGurus id, Carsurvey slug and years) come from the Cards tab, in data.js
 const L = {
-  carsurvey: (c, y) => { const m = CS[c.id]; if (!m) return null; const yr = m[1].includes(+y); return { href: `https://www.carsurvey.org/reviews/${m[0]}/${yr ? y + "/" : ""}`, text: yr ? `Owner reviews, ${y} (Carsurvey)` : "Owner reviews, all years (Carsurvey)" }; },
+  carsurvey: (c, y) => { const m = c.cs; if (!m) return null; const yr = m[1].includes(+y); return { href: `https://www.carsurvey.org/reviews/${m[0]}/${yr ? y + "/" : ""}`, text: yr ? `Owner reviews, ${y} (Carsurvey)` : "Owner reviews, all years (Carsurvey)" }; },
   kbb: (c, y) => `https://www.kbb.com/${c.make}/${c.kbbModel}/${y}/`,
-  nhtsa: (c, y) => NHTSA_MODEL[c.id] ? `https://www.nhtsa.gov/vehicle/${y}/${c.make.toUpperCase()}/${encodeURIComponent(NHTSA_MODEL[c.id])}` : "",
+  nhtsa: (c, y) => c.nhtsa ? `https://www.nhtsa.gov/vehicle/${y}/${c.make.toUpperCase()}/${encodeURIComponent(c.nhtsa)}` : "",
   iihs: (c, y, r) => { if (!c.iihs) return ""; let s = c.iihs; if (c.make === "subaru" && c.model === "impreza" && r && r["Body style"] === "Hatchback") s = "subaru/impreza-4-door-wagon"; return `https://www.iihs.org/ratings/vehicle/${s}/${y}`; },
-  cr: (c, y) => `https://www.consumerreports.org/cars/${c.make}/${CR_MODEL[c.model] || c.model}/${y}/overview/`,
+  cr: (c, y) => `https://www.consumerreports.org/cars/${c.make}/${c.crModel || c.model}/${y}/overview/`,
   repairpal: (c) => `https://repairpal.com/reliability/${c.make}/${c.model}`,
   // CarGurus model ids (from its car picker); search within 100 miles of San Francisco
-  cargurus: (c, y1, y2) => `https://www.cargurus.com/search?zip=94103&distance=100&entityId=${CG[c.id]}&startYear=${y1}&endYear=${y2 || y1}`,
+  cargurus: (c, y1, y2) => `https://www.cargurus.com/search?zip=94101&distance=100&entityId=${c.cg}&startYear=${y1}&endYear=${y2 || y1}`,
   geico: () => "https://www.geico.com/auto-insurance/",
 };
 const a = (href, text) => href ? `<a class="ext" href="${esc(href)}" target="_blank" rel="noopener">${text}</a>` : text;
@@ -778,7 +764,7 @@ function card(it, mode) {
   const nV = rows.length, years = yearsOf(rows);
   const hl = hlKey(key);
   const long = c.title.length > 8 ? " long" : "";
-  const contain = ["cooper", "coopers", "impreza4", "corolla11"].includes(c.id) ? " contain" : "";
+  const contain = c.contain ? " contain" : "";
   const summary = c.rows[0].Summary || "", stub = infoStat(rows);
   return `<article class="card${hl ? " hlt" : ""}${mode === "gone" ? " gone" : ""}" data-id="${key}" style="--tone:${c.tone}">
     <button type="button" class="poster" data-open="${key}" aria-label="${esc(c.brand + " " + c.title + ", " + c.gen + ", " + years)}">
@@ -1100,6 +1086,13 @@ function openDetail(key, vi) {
     if (v == null || v === "" || v === "NA") continue;
     (varies(f[0]) ? rowExtra : carPairs).push([f[1], fmt(f, v)]);
   }
+  // columns added to the sheet beyond the usual ones (data.js CARS_EXTRA), shown as they are
+  const morePairs = [];
+  for (const k of window.CARS_EXTRA || []) {
+    const v = varies(k) ? r[k] : rows[0][k];
+    if (v == null || v === "") continue;
+    morePairs.push([k + (varies(k) ? ", " + vlabel(r) : ""), esc(typeof v === "number" ? num(v) : v)]);
+  }
   const dkey = ui.view === "year" ? id + "@" + r.Year : id;
   const pick = rows.some((x) => x["Simon's pick"] === "Yes"), hl = hlKey(dkey);
   dlg.dataset.car = id;
@@ -1135,6 +1128,7 @@ function openDetail(key, vi) {
         <h3>The car${rows.length > 1 ? ", every version" : ""}</h3>
         ${dl(carPairs)}
       </section>
+      ${morePairs.length ? `<section>\n        <h3>More about this car</h3>\n        ${dl(morePairs)}\n      </section>` : ""}
       <section>
         <h3>Inside</h3>
         <img class="inter" src="${esc(c.int)}" alt="${esc(c.title)} dashboard and front seats">
