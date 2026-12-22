@@ -483,7 +483,9 @@ dialog.detail::backdrop { background: rgb(8 10 12 / .62); }
   .jump[data-off] { visibility: hidden; }
 }
 @media (max-width: 899px) {
-  .jumpbtn:not([hidden]) { display: block; }
+  .jumpbtn:not([hidden]) { display: block; transition: transform .2s ease, opacity .2s ease; }
+  /* off the cards while reading down the list; scrolling up a little brings it back */
+  .jumpbtn.away:not(:focus-visible) { transform: translateY(160%); opacity: 0; pointer-events: none; }
   .jump { top: auto; transform: none; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(66px + env(safe-area-inset-bottom, 0px)); width: 190px; }
   .jump.open:not([data-off]) { display: grid; }
   .jump button { display: flex; justify-content: space-between; gap: 10px; font-size: .92rem; padding: 10px; }
@@ -495,7 +497,7 @@ dialog.detail::backdrop { background: rgb(8 10 12 / .62); }
 .toast button { border: 0; background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
 
 @media (hover: hover) { .card { transition: transform .15s ease; } .card:hover { transform: translateY(-2px); } }
-@media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } .jumpbtn { transition: none !important; } }
 .shared { background: var(--road); color: #eef0ee; border-bottom: 3px solid #f5c542; font-size: .92rem; }
 .shin { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
   padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -974,6 +976,17 @@ function markJump() {
   document.querySelectorAll("[data-jump]").forEach((b) => b.setAttribute("aria-current", String(!!cur && cur.classList.contains(b.dataset.jump))));
 }
 addEventListener("scroll", () => requestAnimationFrame(markJump), { passive: true });
+// the Sections button would sit on a card's price: it shows while scrolling up and steps aside while scrolling down
+let jumpY = scrollY;
+function tuckJump() {
+  const y = scrollY, d = y - jumpY; if (Math.abs(d) < 6) return;
+  jumpY = y;
+  if ($("jump").classList.contains("open")) return;
+  const end = y + innerHeight > document.documentElement.scrollHeight - 80; // at the foot of the page it covers no card
+  $("jumpbtn").classList.toggle("away", (d > 0 && !end) || y < 40);
+}
+addEventListener("scroll", tuckJump, { passive: true });
+$("jumpbtn").classList.add("away");
 $("jumpbtn").addEventListener("click", () => {
   const open = $("jump").classList.toggle("open"); $("jumpbtn").setAttribute("aria-expanded", String(open));
   if (open) $("toast").hidden = true; // the Undo message would sit on top of the menu
@@ -1149,7 +1162,7 @@ const ROW_FIELDS = (c, r) => {
   const y = r.Year, sale = r["Number for sale (Autotrader)"];
   return [
     ["Price", `<span class="big">${money(r["KBB private party $"])}</span> ${r.asking ? '<span class="src">Asking price</span>' + kbbRanges(r, c, y) : a(L.kbb(c, y), '<span class="src">KBB</span>')}` +
-      (r.asking ? "" : `<span class="kbbr">${r["Priced trim"] ? `Priced as <b class="pt">${esc(r["Priced trim"])}</b>, at` : "Priced at"} KBB's typical mileage for a ${r.Year}</span>`), priceTip(r)],
+      (r.asking ? "" : `<span class="kbbr">${r["Priced trim"] ? `Priced as <b class="pt">${esc(r["Priced trim"])}</b>, at` : "Priced at"} ${pricedMiles(r) ? `about <b class="pt">${num(pricedMiles(r))} miles</b>, KBB's typical mileage for this car` : `KBB's typical mileage for a ${r.Year}`}</span>`), priceTip(r)],
     ["5-year cost", `<span class="cost2">${money(r["5-year cost $"])}<span class="src">without insurance</span></span>` +
       `<span class="cost2">${r._withIns != null ? money(r._withIns) : "No quote yet"}<span class="src">with insurance</span></span>` + costBreak(r), costTip(r)],
     ["Insurance", typeof r["Annual insurance $"] === "number" ? money(r["Annual insurance $"]) + ' a year <span class="src">Geico</span>' : "No quote yet", INS_TIP],
@@ -1198,10 +1211,22 @@ const INS_TIP = "Geico online quote for San Francisco, per year (the 6-month pri
 // a specific car's asking price: show KBB's private-party ranges for that car under it
 const kbbRanges = (r, c, y) => (r.kbbRanges || []).length ? `<span class="kbbr">${a(L.kbb(c, y), "KBB private party")}, ${num(r["Est. miles"])} miles:` +
   r.kbbRanges.map(([k, lo, hi]) => `<span>${esc(k)} <b>${money(lo)}–${money(hi).slice(1)}</b></span>`).join("") + "</span>" : " " + a(L.kbb(c, y), '<span class="src">KBB value</span>');
-const milesTip = (r) => { if (r.asking) return `This car's odometer: about ${num(r["Est. miles"])} miles.`; return `Estimated at 12,000 miles a year since the start of ${r.Year}: about ${num(r["Est. miles"])} miles today. The price is not adjusted to this figure: Kelley Blue Book uses its own typical mileage for the year.`; };
+// optional sheet column "Priced miles": the mileage KBB's price is for
+const pricedMiles = (r) => { const n = Number(r["Priced miles"]); return n > 0 ? n : 0; };
+const milesTip = (r) => { if (r.asking) return `This car's odometer: about ${num(r["Est. miles"])} miles.`; return `Estimated at 12,000 miles a year since the start of ${r.Year}: about ${num(r["Est. miles"])} miles today. The price is not adjusted to this figure: Kelley Blue Book uses its own typical mileage${pricedMiles(r) ? ", about " + num(pricedMiles(r)) + " miles for this car" : " for the year"}.`; };
 const priceTip = (r) => r.asking ? "The seller's asking price for this one car. The Kelley Blue Book ranges under it are for this car's mileage."
   : `Kelley Blue Book (KBB) private-party value for a car in Very Good condition in San Francisco${r["Priced trim"] ? ". The version priced is the " + r["Priced trim"] : ""}. ` +
-    `KBB prices it at the mileage it treats as typical for a ${r.Year}: a car with fewer miles is worth more, and one with more is worth less.`;
+    (pricedMiles(r) ? `KBB prices it at the mileage it treats as typical for this car, about ${num(pricedMiles(r))} miles` : `KBB prices it at the mileage it treats as typical for a ${r.Year}`) +
+    ": a car with fewer miles is worth more, and one with more is worth less." +
+    (pricedMiles(r) ? " KBB does not print that mileage. The figure here is the mileage at which KBB gives this same price." : "");
+// the sheet's Description line in plain words: no chassis or engine codes, no shorthand (the sheet text itself is
+// left alone, because cards are matched to rows by how it starts)
+const plainDesc = (d) => String(d || "")
+  .replace(/^Mk(\d+)\b/, (m, n) => n + (n === "1" ? "st" : n === "2" ? "nd" : n === "3" ? "rd" : "th") + " gen")
+  .replace(/\bgen \([^)]*\)/, "gen").replace(/\bgen\b/, "generation").replace(/ facelift\b/, ", updated design")
+  .replace(/ (?:Skyactiv-G|direct injection|N\d\d|FB\d\d)\b/g, "").replace(/\b(?:flat|inline)-(\d)\b/g, "$1-cyl")
+  .replace(/\bliftback\b/g, "hatchback").replace(/\bAWD\b/g, "all-wheel drive")
+  .replace(/\be?CVT\b/g, "automatic (CVT)").replace(/\bauto\b/g, "automatic");
 const vlabel = (r) => r.variant ? `${r.Year} ${r.variant}` : String(r.Year);
 // a version's name in the address (car=golf&vi=2015.se), so a link still opens the same version after rows are added or removed
 const vid = (r) => r.Year + (r.variant ? "." + String(r.variant).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : "");
@@ -1234,7 +1259,7 @@ function openDetail(key, vi) {
   // columns added to the sheet beyond the usual ones (data.js CARS_EXTRA), shown as they are
   const morePairs = [];
   for (const k of window.CARS_EXTRA || []) {
-    if (k === "Priced trim") continue; // shown under the price instead
+    if (k === "Priced trim" || k === "Priced miles") continue; // shown under the price instead
     const v = varies(k) ? r[k] : rows[0][k];
     if (v == null || v === "") continue;
     morePairs.push([k + (varies(k) ? ", " + vlabel(r) : ""), esc(typeof v === "number" ? num(v) : v)]);
@@ -1267,7 +1292,7 @@ function openDetail(key, vi) {
         <h3>${rows.length > 1 ? "Pick a version" : "This version"}</h3>
         ${rows.length > 1 ? `<div class="vtabs" role="group" aria-label="Versions">${rows.map((x, i) =>
           `<button type="button" data-vi="${i}" aria-pressed="${i === vi}" class="${matched.has(x) ? "" : "dim"}"><b>${esc(vlabel(x))}</b><small>${money(x["KBB private party $"])}</small></button>`).join("")}</div>` : ""}
-        <p class="dfoot" style="margin:0 0 8px">${esc(r.Description)}</p>
+        <p class="dfoot" style="margin:0 0 8px">${esc(plainDesc(r.Description))}</p>
         ${dl([...ROW_FIELDS(c, r), ...rowExtra])}
         <a class="shop ext" href="${esc(L.cargurus(c, r.Year))}" target="_blank" rel="noopener">See every ${esc(r.Year + " " + c.title)} for sale on CarGurus</a>
       </section>
