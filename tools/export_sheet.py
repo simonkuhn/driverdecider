@@ -1,0 +1,79 @@
+"""Write the site's current data as an Excel file laid out for the Google Sheet.
+
+    python3 tools/export_sheet.py out.xlsx
+
+Tabs: Comparison (one row per model year), Cards (one row per card on the site) and How to edit.
+Upload the file to Google Drive and open it with Google Sheets to start the sheet; import_sheet.py reads it back.
+"""
+import os, sys
+sys.path.insert(0, os.path.dirname(__file__))
+import sitedata as S
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment
+
+HELP = [
+    "How the site follows this sheet",
+    "",
+    "The site checks this sheet every 15 minutes and goes live with any change, usually within 5 minutes after that.",
+    "If the sheet looks broken (a tab or column renamed or deleted, or most rows gone), the site keeps its last good version.",
+    "",
+    "Comparison tab: one row per model year (and trim). Keep the column names as they are.",
+    "  A row needs Brand, Model, Year, Description, Body style, KBB price and 5-year cost to be on the site.",
+    "  It goes on the card whose Brand and Model match it on the Cards tab (and Description start or Body style, where the card gives one).",
+    "  'Site trim label' is the version name shown beside the year, such as SE or Hatchback. Leave it blank if there is none.",
+    "  Type NA where a source has no figure. Blank cells are listed as missing data and filled in later.",
+    "",
+    "Cards tab: one row per card on the site, usually one car generation.",
+    "  Model: the model name in the Comparison tab. End it with * to match every model that starts that way (Mazda3* matches Mazda3 2.0 and 2.5).",
+    "  Photo links: paste a link to a photo (Wikimedia Commons page, a Google Drive file shared as 'Anyone with the link', or a direct image link).",
+    "  The site copies and resizes the photo, so it stays up if the link dies. Leave the link blank to keep the photo the site has now.",
+    "  A new card without a photo shows a plain gray picture until a link is added.",
+    "  Show whole photo: Yes shrinks the photo to fit the card instead of filling it.",
+    "  The link slugs build the links to KBB, Consumer Reports, RepairPal, IIHS, NHTSA, CarGurus and Carsurvey: copy them from a similar card.",
+]
+
+
+def head_style(ws):
+    for c in ws[1]:
+        c.font = Font(bold=True); c.fill = PatternFill('solid', fgColor='E8E8E8'); c.alignment = Alignment(wrap_text=True, vertical='top')
+    ws.freeze_panes = 'A2'
+
+
+def main(out):
+    head, rows = S.load_rows()
+    cards = S.load_cards()
+    groups, _ = S.group(cards, rows)
+    trims = {}
+    for c, rs in groups:
+        bodies = {x.get('Body style') for _, x in rs}
+        for n, x in rs:
+            t = S.variant(c, x, bodies)
+            base = (x.get('Model') or '')[len(c['match']) - 1:].strip() if c['match'].endswith('*') else ''
+            trims[n] = t if t != base else None
+    wb = Workbook()
+    ws = wb.active; ws.title = 'Comparison'
+    extra = S.extras(head)
+    ws.append(S.COLUMNS + [S.TRIM] + extra)
+    for n, x in rows:
+        ws.append([S.clean(x.get(k)) for k in S.COLUMNS] + [trims.get(n)] + [S.clean(x.get(k)) for k in extra])
+    head_style(ws)
+    wc = wb.create_sheet('Cards')
+    wc.append([h.rstrip('*') for h, _ in S.CARD_COLUMNS])
+    for c in cards:
+        r = []
+        for _, k in S.CARD_COLUMNS:
+            v = c.get(k)
+            if k == 'contain': v = 'Yes' if v else 'No'
+            if k == 'csYears': v = ', '.join(str(y) for y in v or [])
+            r.append(v if v not in ('', None) else None)
+        wc.append(r)
+    head_style(wc)
+    wh = wb.create_sheet('How to edit')
+    for line in HELP: wh.append([line])
+    wh['A1'].font = Font(bold=True, size=14); wh.column_dimensions['A'].width = 140
+    wb.save(out)
+    print('wrote', out, len(rows), 'rows,', len(cards), 'cards')
+
+
+if __name__ == '__main__':
+    main(sys.argv[1])

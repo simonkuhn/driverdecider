@@ -23,6 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # sw.js carries a hash of every file in site/, so installed apps pick up each deploy's new data
+      - run: python3 tools/build_sw.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
