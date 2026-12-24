@@ -698,11 +698,15 @@ const badge = (text, cls) => `<span class="b ${cls || ""}">${esc(lvl(text))}</sp
 const RANK = { High: 3, Med: 2, Low: 1 };
 
 // ---- links out ----
+// NHTSA names some models differently in earlier years: up to and including the year given, the old name is used
+const NHTSA_OLD_NAMES = { "mazda|MX-5": [2010, "MX-5/ MIATA"] };
+const nhtsaModel = (c, y) => { const o = NHTSA_OLD_NAMES[`${c.make}|${c.nhtsa}`]; return o && +y <= o[0] ? o[1] : c.nhtsa; };
 // per-card link slugs (NHTSA model, CR model, CarGurus id, Carsurvey slug and years) come from the Cards tab, in data.js
 const L = {
   carsurvey: (c, y) => { const m = c.cs; if (!m) return null; const yr = m[1].includes(+y); return { href: `https://www.carsurvey.org/reviews/${m[0]}/${yr ? y + "/" : ""}`, text: yr ? `Owner reviews, ${y} (Carsurvey)` : "Owner reviews, all years (Carsurvey)" }; },
   kbb: (c, y) => `https://www.kbb.com/${c.make}/${c.kbbModel}/${y}/`,
-  nhtsa: (c, y) => c.nhtsa ? `https://www.nhtsa.gov/vehicle/${y}/${c.make.toUpperCase()}/${encodeURIComponent(c.nhtsa)}` : "",
+  // NHTSA needs a "/" in a model name encoded twice (MX-5%252F%20MIATA); one encoding gives "Page not found"
+  nhtsa: (c, y) => { const m = nhtsaModel(c, y); return m ? `https://www.nhtsa.gov/vehicle/${y}/${c.make.toUpperCase()}/${encodeURIComponent(m).replace(/%2F/g, "%252F")}` : ""; },
   iihs: (c, y, r) => { if (!c.iihs) return ""; let s = c.iihs; if (c.make === "subaru" && c.model === "impreza" && r && r["Body style"] === "Hatchback") s = "subaru/impreza-4-door-wagon"; return `https://www.iihs.org/ratings/vehicle/${s}/${y}`; },
   cr: (c, y) => `https://www.consumerreports.org/cars/${c.make}/${c.crModel || c.model}/${y}/overview/`,
   repairpal: (c) => `https://repairpal.com/reliability/${c.make}/${c.model}`,
