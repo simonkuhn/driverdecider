@@ -707,7 +707,8 @@ const NHTSA_OLD_NAMES = { "mazda|MX-5": [2010, "MX-5/ MIATA"] };
 const nhtsaModel = (c, y) => { const o = NHTSA_OLD_NAMES[`${c.make}|${c.nhtsa}`]; return o && +y <= o[0] ? o[1] : c.nhtsa; };
 // per-card link slugs (NHTSA model, CR model, CarGurus id, Carsurvey slug and years) come from the Cards tab, in data.js
 const L = {
-  carsurvey: (c, y) => { const m = c.cs; if (!m) return null; const yr = m[1].includes(+y); return { href: `https://www.carsurvey.org/reviews/${m[0]}/${yr ? y + "/" : ""}`, text: yr ? `Owner reviews, ${y} (Carsurvey)` : "Owner reviews, all years (Carsurvey)" }; },
+  // Carsurvey has no https: its secure address refuses every connection, so this one link is plain http
+  carsurvey: (c, y) => { const m = c.cs; if (!m) return null; const yr = m[1].includes(+y); return { href: `http://www.carsurvey.org/reviews/${m[0]}/${yr ? y + "/" : ""}`, text: yr ? `Owner reviews, ${y} (Carsurvey)` : "Owner reviews, all years (Carsurvey)" }; },
   kbb: (c, y) => `https://www.kbb.com/${c.make}/${c.kbbModel}/${y}/`,
   // NHTSA needs a "/" in a model name encoded twice (MX-5%252F%20MIATA); one encoding gives "Page not found"
   nhtsa: (c, y) => { const m = nhtsaModel(c, y); return m ? `https://www.nhtsa.gov/vehicle/${y}/${c.make.toUpperCase()}/${encodeURIComponent(m).replace(/%2F/g, "%252F")}` : ""; },
