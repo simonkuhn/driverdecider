@@ -103,6 +103,10 @@ and Carsurvey.
 - A link is called broken only on a clear answer: "not found", KBB sending it on to another year or to its car finder,
   or CarGurus not knowing the car id. A site that turns the check away is counted as "could not check" and never
   reported as broken; the run's summary page shows how many links per site were checked.
+- From GitHub's machines, KBB and CarGurus turn the check away (403 and 406, seen 2026-12-24), so the weekly run
+  covers NHTSA, IIHS, Consumer Reports, RepairPal and Carsurvey. From most other machines those two answer:
+  `python3 tools/check_links.py kbb cargurus`.
+- Carsurvey has no https (its secure address refuses connections), so the page links to it over plain http.
 - Broken links go on the issue "Broken links on the site", assigned to the repository owner, with the Cards tab cell
   to fix. It gets a comment only when another link breaks and closes itself when all work again.
 - `data/known-link-problems.json` lists links to leave out of the check (`[{"url": "...", "why": "..."}]`), for a

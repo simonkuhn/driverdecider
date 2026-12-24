@@ -35,7 +35,8 @@ class LinksComeFromThePage(unittest.TestCase):
     def test_every_kind_of_link_on_a_car_page_is_listed(self):
         self.assertEqual({l['site'] for l in self.links}, set(C.SITES))
         for l in self.links:
-            self.assertRegex(l['url'], r'^https://[a-z.]+/')
+            # Carsurvey is the one site without https
+            self.assertRegex(l['url'], r'^http://www\.carsurvey\.org/' if l['site'] == 'carsurvey' else r'^https://[a-z.]+/')
         self.assertEqual(len({l['url'] for l in self.links}), len(self.links))
 
     def test_a_new_kind_of_link_in_the_page_is_not_left_unchecked(self):
