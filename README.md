@@ -31,6 +31,7 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 | `web/sw.js`, `tools/build_sw.py` | The offline service worker. `build_sw.py` writes `site/sw.js` with a hash of every file in `site/`, so each deploy that changes data or photos makes installed apps refresh their saved copy. |
 | `site/manifest.webmanifest` | Lets the site be added to a Home Screen or Dock and open full screen like an app. |
 | `.github/workflows/pages.yml` | Publishes `site/` to GitHub Pages on every push to `main`. |
+| `tests/`, `.github/workflows/tests.yml` | The checks run on every pull request (see Tests below). |
 
 ## Updating the cars: the Google Sheet
 
@@ -85,6 +86,28 @@ The cost breakdown on the page uses the sales tax, license fee, repair factor, m
 in `web/page.html` (`COST_PARTS`, `costTip`). `tools/sitedata.py` holds the same figures and, at each update from the
 sheet, adds a line to the "Missing data on the site" issue if the sheet's 5-year cost or fuel cost no longer follows
 from them, or if a row's description names a different generation than its card.
+
+## Tests
+
+`.github/workflows/tests.yml` runs two checks on every pull request and push to `main`:
+
+- **data** (`tests/test_data.py`, Python only): the build rules in `tools/sitedata.py` and `tools/added_cars.py`
+  (which card a row goes on, asking prices, Safety and Reliability levels, the Add a car tab's precedence), the
+  5-year cost math, that `web/page.html` uses the same cost figures as `tools/sitedata.py`, and that `site/data.js`
+  is what `tools/build_data.py` makes from `data/`.
+- **site** (`tests/e2e`, Playwright in Chromium at iPhone 13 mini and desktop sizes): the page as the deploy builds it
+  from `web/page.html`. Cards, By year, filters and sorting; opening a car, Back and links to a car; My Picks,
+  Banished, year cards and Undo; shared links (the banner, a visitor's own picks left alone until Save as mine,
+  tracking tags and mistyped links); the 5-year cost breakdown with and without insurance.
+
+The tests don't depend on which cars the sheet holds or what they cost: number checks use the made-up cars in
+`tests/fixtures/data.js`. Run them locally with:
+
+```
+python3 -m unittest discover -s tests      # data
+npm ci && npx playwright install chromium   # once
+npx playwright test                         # site (serves a built copy with tests/serve.py; the checkout is not changed)
+```
 
 ## As an app (PWA)
 
