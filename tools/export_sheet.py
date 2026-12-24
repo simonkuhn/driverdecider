@@ -2,12 +2,13 @@
 
     python3 tools/export_sheet.py out.xlsx
 
-Tabs: Comparison (one row per model year), Cards (one row per card on the site) and How to edit.
+Tabs: Comparison (one row per model year), Cards (one row per card on the site), Add a car and How to edit.
 Upload the file to Google Drive and open it with Google Sheets to start the sheet; import_sheet.py reads it back.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import sitedata as S
+import added_cars as A
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 
@@ -30,7 +31,17 @@ HELP = [
     "  A new card without a photo shows a plain gray picture until a link is added.",
     "  Show whole photo: Yes shrinks the photo to fit the card instead of filling it.",
     "  The link slugs build the links to KBB, Consumer Reports, RepairPal, IIHS, NHTSA, CarGurus and Carsurvey: copy them from a similar card.",
+    "",
+    "Add a car tab: the easy way to add a car. Type one row per model year: Brand, Model, Year, Trim and Body style.",
+    "  That is all it needs. Specs, safety ratings, the KBB price, insurance and a photo are looked up for you, and the site works out",
+    "  the costs, levels and links itself. The car shows on the site once it has been looked up (usually within a day), not right away.",
+    "  Until then it is listed under 'Missing data on the site' as waiting.",
+    "  Fill the Consumer Reports scores and a one-line Summary when you have them: they are yours to give, not looked up.",
+    "  Top pick: type Yes to give the car a gold star. Notes: anything worth knowing that no other column says.",
+    "  To correct a looked-up value, add a column here named exactly like the Comparison column (such as Combined MPG) and type the value:",
+    "  what you type here always wins. A row for the same car on the Comparison tab wins over this tab.",
 ]
+ADD_COLUMNS = A.KEYS + ['CR reliability (0-100)', 'CR owner satisfaction (0-100)', 'Summary', 'Top pick', 'Notes']
 
 
 def head_style(ws):
@@ -68,6 +79,12 @@ def main(out):
             r.append(v if v not in ('', None) else None)
         wc.append(r)
     head_style(wc)
+    wa = wb.create_sheet(A.TAB)
+    wa.append(ADD_COLUMNS)
+    for n in sorted(A.load(A.ROWS, {}), key=int):
+        t = A.load(A.ROWS, {})[n]
+        wa.append([t.get(k) for k in ADD_COLUMNS])
+    head_style(wa)
     wh = wb.create_sheet('How to edit')
     for line in HELP: wh.append([line])
     wh['A1'].font = Font(bold=True, size=14); wh.column_dimensions['A'].width = 140

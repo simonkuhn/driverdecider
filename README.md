@@ -19,6 +19,7 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 | `site/` | What GitHub Pages publishes: `index.html` (made from `web/page.html`), `data.js`, `img/`. |
 | `data/sheet-rows.json` | The Comparison tab's cells, as read from the Google Sheet. |
 | `data/cards.json` | The Cards tab (one card per car generation: titles, link slugs, photo links) plus the photo files made for it. |
+| `data/added-rows.json`, `data/added-cars.json` | The Add a car tab as read from the sheet, and the looked-up values for those cars (see `tools/added_cars.py`). |
 | `data/gaps.json` | Missing data found at the last update; `data/known-gaps.json` lists blanks that are on purpose. |
 | `tools/import_sheet.py` | Reads the Google Sheet (as .xlsx), checks it, copies new photos, then runs `build_data.py`. |
 | `tools/build_data.py` | Groups the rows into cards and writes `site/data.js` (rules in `tools/sitedata.py`). |
@@ -57,6 +58,15 @@ The car data lives in a Google Sheet, and anyone who can edit the sheet can chan
 - Safety checks: if a tab or a known column is missing, or the Comparison tab has under half the rows the site has,
   nothing changes and the issue says why. A single row without a price, year or matching card is left off the site
   and listed in the issue, and the rest still goes live.
+- **Adding a car: the Add a car tab.** One row per model year with only Brand, Model, Year, Trim and Body style
+  (plus, when known, the Consumer Reports scores, a Summary, Top pick and Notes). The rest is looked up later and kept
+  in `data/added-cars.json`, which the sheet sync never overwrites; `tools/added_cars.py` explains its format and,
+  run on its own, lists the cars waiting with a template for each. The site works out Est. miles, fuel and 5-year
+  cost, the reliability, safety and power levels and the links, so nobody copies formulas or card codes. A car goes
+  on the site once its lookup has a price, description, size, fuel type and MPG; until then the missing-data issue
+  lists it as waiting. A cell typed on the Add a car tab (under a Comparison column's exact name) beats the lookup,
+  and a Comparison row for the same brand, model, year and body style beats the Add a car row. A change to
+  `data/added-cars.json` on `main` starts the sheet sync, so a lookup goes live within minutes.
 - Missing data: after each run the issue "Missing data on the site" lists empty cells (RepairPal, KBB, CR, Geico...).
   GitHub emails when new gaps appear. It closes itself when nothing is missing.
 - Scheduled workflows stop after 60 days without a commit to the repository; GitHub emails before that, and

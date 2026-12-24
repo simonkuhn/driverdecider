@@ -8,7 +8,8 @@ sheet.xlsx is the Google Sheet downloaded as Excel (the workflow fetches it from
 What it does:
 1. Checks the sheet. If something structural is wrong (a tab or column missing, far fewer rows than before) it
    stops with exit code 2 and changes nothing, so the site stays as it is.
-2. Writes data/sheet-rows.json and data/cards.json.
+2. Writes data/sheet-rows.json, data/cards.json and data/added-rows.json (the optional "Add a car" tab: see
+   added_cars.py; the cards its cars need come from data/added-cars.json and are added to cards.json).
 3. Downloads any photo whose link changed, resizes it into site/img, and removes photos no card uses any more.
 4. Rebuilds site/data.js (build_data.py) and writes the missing-data list to data/gaps.json.
 
@@ -18,6 +19,7 @@ the rest of the sheet still goes live.
 import io, json, os, re, sys, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(__file__))
 import sitedata as S
+import added_cars as A
 import build_data
 
 IMG = 'site/img/'
@@ -176,6 +178,10 @@ def main(path):
         raise Stop('Google sent something that is not a spreadsheet. Is the sheet shared as "Anyone with the link: Viewer"?')
     rows = read_comparison(tab(wb, 'Comparison'))
     cards = read_cards(tab(wb, 'Cards'))
+    try:
+        added = A.read_tab(tab(wb, A.TAB))
+    except Stop:
+        added = {}  # the Add a car tab is optional
     # make sure a broken sheet can't empty the site
     if os.path.exists(S.ROWS):
         before = len(json.load(open(S.ROWS))) - 1
@@ -185,9 +191,13 @@ def main(path):
     head = rows['1']
     trial, probs = S.group(cards, [(int(k), dict(zip(head, v))) for k, v in rows.items() if k != '1'])
     if len(trial) == 0: raise Stop('No row of the Comparison tab matches a card, so nothing was changed.')
+    # cards for added cars come from data/added-cars.json; they get their photos like the Cards tab's
+    _, _, extra = A.merge(added, A.load(A.LOOKUPS, {}), cards, [(int(k), dict(zip(head, v))) for k, v in rows.items() if k != '1'])
+    cards += [A.card_entry(c) for c in extra if c['id'] not in {x['id'] for x in cards}]
     photos(cards, old)
     json.dump(rows, open(S.ROWS, 'w'), indent=0, ensure_ascii=False)
-    keep = [k for _, k in S.CARD_COLUMNS] + ['extSrc', 'intSrc', 'extFile', 'cardFile', 'intFile', 'tone', 'placeholder', 'photoErrors']
+    json.dump(added, open(A.ROWS, 'w'), indent=1, ensure_ascii=False)
+    keep = [k for _, k in S.CARD_COLUMNS] + ['added', 'extSrc', 'intSrc', 'extFile', 'cardFile', 'intFile', 'tone', 'placeholder', 'photoErrors']
     json.dump([{k: c.get(k) for k in keep} for c in cards], open(S.CARDS, 'w'), indent=1, ensure_ascii=False)
     groups, problems, changed = build_data.build()
     write_gaps(groups, problems)

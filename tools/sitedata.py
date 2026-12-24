@@ -147,7 +147,8 @@ def group(cards, rows):
         bad = [k for k in ("Year", "KBB private party $", "5-year cost $") if num(x[k]) is None]
         if bad:
             problems.append((n, x, 'left off the site: ' + ', '.join(bad) + ' must be a number')); continue
-        hit = [g for g in groups if matches(g[0], x)]
+        # a car from the Add a car tab whose lookup names its card goes on that card
+        hit = [g for g in groups if g[0]['id'] == x['_card']] if x.get('_card') else [g for g in groups if matches(g[0], x)]
         if not hit:
             problems.append((n, x, 'left off the site: no card on the Cards tab matches its brand, model and description')); continue
         if len(hit) > 1:
@@ -227,7 +228,7 @@ def gaps(groups, problems):
     """Missing data, one line per row and per card."""
     out = []
     for n, x, why in problems:
-        out.append(dict(row=n, car=label(x), what=why))
+        out.append(dict(row=n, car=label(x), what=why, **where(x)))
     # a whole column gone is one line, not one per row
     have = {k for _, rs in groups for _, x in rs for k in x}
     for k in WATCHED_KBB:
@@ -244,10 +245,15 @@ def gaps(groups, problems):
             miss = [k for k in WATCHED if blank(x.get(k))]
             if 'asking price' not in str(x.get('Notes') or ''):
                 miss += [k for k in WATCHED_KBB if k in have and blank(x.get(k))]
-            if miss: out.append(dict(row=n, car=label(x), what='empty: ' + ', '.join(miss), cells=miss))
+            if miss: out.append(dict(row=n, car=label(x), what='empty: ' + ', '.join(miss), cells=miss, **where(x)))
             wrong = gen_mismatch(card, x)
-            if wrong: out.append(dict(row=n, car=label(x), what=wrong))
+            if wrong: out.append(dict(row=n, car=label(x), what=wrong, **where(x)))
     return out + cost_drift(groups)
+
+
+def where(x):
+    """Rows from the Add a car tab say so in the missing-data list (row numbers are that tab's)."""
+    return {'tab': x['_tab']} if x.get('_tab') else {}
 
 
 def label(x):
