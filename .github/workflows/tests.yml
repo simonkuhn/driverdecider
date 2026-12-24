@@ -1,0 +1,52 @@
+# Runs the site's tests on every pull request and push to main. Merge a pull request only when both jobs pass.
+# - data: the build rules and the 5-year cost math (tests/test_data.py, Python only)
+# - site: the page in a browser at iPhone 13 mini and desktop sizes (tests/e2e, Playwright): the main views,
+#   My Picks and Banished, shared links and the cost breakdown
+# The tests don't depend on which cars the Google Sheet holds or what they cost, so a sheet edit doesn't break them.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -W ignore::ResourceWarning -m unittest discover -s tests -v
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 7

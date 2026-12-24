@@ -1,0 +1,13 @@
+{
+  "name": "driverdecider",
+  "private": true,
+  "description": "Tests for the Driver Decider site (the site itself needs no build step or packages).",
+  "scripts": {
+    "test": "python3 -m unittest discover -s tests && playwright test",
+    "test:data": "python3 -m unittest discover -s tests",
+    "test:site": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}
