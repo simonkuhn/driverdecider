@@ -1,4 +1,5 @@
-"""Write site/data.js from data/sheet-rows.json (Comparison tab) and data/cards.json (Cards tab).
+"""Write site/data.js from data/sheet-rows.json (Comparison tab), data/cards.json (Cards tab) and the cars added on
+the Add a car tab (data/added-rows.json, filled in from data/added-cars.json: see added_cars.py).
 
 Photos are not touched here: import_sheet.py downloads and resizes them into site/img and records the files
 in data/cards.json. Rows that can't go on the site are printed and left out.
@@ -6,6 +7,7 @@ in data/cards.json. Rows that can't go on the site are printed and left out.
 import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import sitedata as S
+import added_cars as A
 
 OUT = 'site/data.js'
 
@@ -13,7 +15,10 @@ OUT = 'site/data.js'
 def build(quiet=False):
     head, rows = S.load_rows()
     cards = S.load_cards()
-    groups, problems = S.group(cards, rows)
+    # cars from the sheet's Add a car tab, filled in from data/added-cars.json (their cards are in cards.json already)
+    added, waiting, _ = A.merge(A.load(A.ROWS, {}), A.load(A.LOOKUPS, {}), [c for c in cards if not c.get('added')], rows)
+    groups, problems = S.group(cards, rows + added)
+    problems = waiting + problems
     extra = S.extras(head)
     out = [S.site_card(c, rs, extra) for c, rs in groups]
     js = 'window.CARS=' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n'
