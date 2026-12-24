@@ -1,0 +1,35 @@
+# Checks that the outside links on the car pages (KBB, NHTSA, IIHS, Consumer Reports, RepairPal, CarGurus, Carsurvey)
+# still lead somewhere: once a week, when the page changes, and when an update from the sheet changes a link
+# (sheet-sync.yml starts it then).
+# Broken ones go on the "Broken links on the site" issue (tools/check_links.py), which closes itself once they work.
+name: Check outside links
+
+on:
+  schedule:
+    - cron: '17 15 * * 1'   # Mondays, 7:17 AM Pacific
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['web/page.html', 'data/cards.json', 'tools/site_links.js', 'tools/check_links.py']
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: check-links
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check the links
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/check_links.py --issue
