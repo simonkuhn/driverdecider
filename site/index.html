@@ -220,7 +220,7 @@ button { font: inherit; color: inherit; }
 .cmp thead th:first-child { position: sticky; left: 0; z-index: 2; border-right: 1px solid var(--line); }
 .cmp .car { display: grid; gap: 2px; min-width: 128px; }
 .cmp .car img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; margin-bottom: 4px; background: var(--line); }
-.cmp .car .brand { font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.cmp .car .brand { font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; opacity: 1; text-shadow: none; }
 .cmp .car button.open { all: unset; cursor: pointer; display: grid; gap: 2px; border-radius: 8px; }
 .cmp .car .ttl2 { font: 400 1.35rem/1 var(--display); text-transform: uppercase; color: var(--ink); }
 .cmp .car .more { font-size: .76rem; font-weight: 600; color: var(--muted); }
@@ -264,6 +264,9 @@ button { font: inherit; color: inherit; }
   text-shadow: 0 2px 14px rgb(0 0 0 / .35); }
 .ttl.long { font-size: 2.2rem; }
 .gen { font: 600 .7rem/1.2 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-bg); margin-top: 5px; }
+/* brand and years sit where the photo fades out: a tight dark halo keeps them readable on light photos */
+.ptext .brand { opacity: .94; text-shadow: 0 0 2px rgb(0 0 0 / .75), 0 1px 6px rgb(0 0 0 / .8); }
+.ptext .gen { text-shadow: 0 0 2px rgb(0 0 0 / .6), 0 1px 5px rgb(0 0 0 / .5); }
 .tag { flex: none; font: italic 400 .72rem/1.28 var(--body); opacity: .88; margin-top: 6px; overflow: hidden; display: -webkit-box;
   -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-wrap: pretty; }
 .billing { margin-top: auto; padding-top: 7px; width: 100%; border-top: 1px solid rgb(255 255 255 / .22);
@@ -474,6 +477,7 @@ dialog.detail::backdrop { background: rgb(8 10 12 / .62); }
   font: 700 .8rem/1.2 var(--body); }
 .jump button .jn { font-weight: 500; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .jump button[aria-current="true"] { background: color-mix(in srgb, var(--accent-fill) 22%, var(--surface)); }
+.jump button[aria-current="true"] .jn { color: var(--ink); }
 .jumpbtn { position: fixed; z-index: 9; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   display: none; font: 700 .85rem var(--body); border: 0; border-radius: 999px; padding: 10px 16px; background: var(--accent-fill); color: var(--accent-ink);
   box-shadow: var(--shadow); cursor: pointer; }
@@ -561,7 +565,7 @@ dialog.detail::backdrop { background: rgb(8 10 12 / .62); }
     </div>
   </div>
 
-  <div id="sections"></div>
+  <main id="sections"></main>
   <p class="empty" id="empty" hidden>No cars match these filters. <button type="button" class="clear" id="clear2">Clear filters</button></p>
 
   <footer class="foot">
@@ -853,20 +857,20 @@ function card(it, mode) {
   const contain = c.contain ? " contain" : "";
   const summary = c.rows[0].Summary || "", stub = infoStat(rows);
   return `<article class="card${hl ? " hlt" : ""}${mode === "gone" ? " gone" : ""}" data-id="${key}" style="--tone:${c.tone}">
-    <button type="button" class="poster" data-open="${key}" aria-label="${esc(c.brand + " " + c.title + ", " + c.gen + ", " + years)}">
+    <button type="button" class="poster" data-open="${key}">
       <img class="shot${contain}" src="${esc(c.card || c.ext)}" alt="">
       <span class="ptext">
         <span class="brand">${esc(c.brand)}</span>
-        <span class="ttl${long}">${esc(c.title)}</span>
+        <span class="ttl${long}">${esc(c.title)}</span><span class="sr">${esc(c.gen)},</span>
         <span class="gen">${esc(years)}</span>
         ${summary ? `<span class="tag">${esc(summary)}</span>` : ""}
         <span class="billing">${[["MPG", mpg], ["Safety", safety], ["Reliability", rel], ...(power ? [["Power", power]] : [])].map(([k, v]) =>
           `<span class="st"><small>${k}</small><b>${esc(lvl(v)).replace(/\//g, "/<wbr>")}</b></span>`).join("")}</span>
       </span>
     </button>
-    ${pick ? '<span class="pickstar" title="Top Pick" aria-label="Top Pick">★</span>' : ""}
+    ${pick ? '<span class="pickstar" title="Top Pick" role="img" aria-label="Top Pick">★</span>' : ""}
     ${mode === "gone" ? `<button type="button" class="back" data-back="${key}">Bring back</button>` : ""}
-    ${mode === "gone" ? "" : `<span class="cbtns"><button type="button" class="cbtn hl${hl ? " on" : ""}" data-hl="${key}" aria-pressed="${hl}" title="${hl ? "Remove from My Picks" : "Add to My Picks"}" aria-label="${hl ? "Remove " + esc(c.title) + " from My Picks" : "Add " + esc(c.title) + " to My Picks"}">${hl ? ICON.markOn : ICON.mark}</button><button type="button" class="cbtn ban" data-ban="${key}" title="Banish this car" aria-label="Banish ${esc(c.title)}">${ICON.ban}</button></span>`}
+    ${mode === "gone" ? "" : `<span class="cbtns"><button type="button" class="cbtn hl${hl ? " on" : ""}" data-hl="${key}" aria-pressed="${hl}" title="${hl ? "Remove from My Picks" : "Add to My Picks"}" aria-label="${hl ? "Remove " + esc(c.title + " " + years) + " from My Picks" : "Add " + esc(c.title + " " + years) + " to My Picks"}">${hl ? ICON.markOn : ICON.mark}</button><button type="button" class="cbtn ban" data-ban="${key}" title="Banish this car" aria-label="Banish ${esc(c.title + " " + years)}">${ICON.ban}</button></span>`}
     <div class="info"><span class="fig"><small>${rows.length === 1 ? (rows[0].asking ? "Asking price" : "1 version") : rows.length + " versions"}</small><b class="price">${range(prices).replace(/–\$/, "–")}</b></span><span class="fig also"><small>${stub[0]}</small><b>${stub[1]}</b></span></div>
   </article>`;
 }
@@ -1105,8 +1109,8 @@ const SORT_ROW = { costins: "_withIns", cost: "5-year cost $", price: "KBB priva
 function compareTable(list) {
   const head = list.map((it) => {
     const yrs = it.year ? String(it.year) : yearsOf(it.rows);
-    return `<th scope="col"><div class="car"><button type="button" class="open" data-open="${esc(it.key)}" aria-label="Details for ${esc(it.c.brand + " " + it.c.title + " " + yrs)}"><img src="${esc(it.c.card || it.c.ext)}" alt=""><span class="brand">${esc(it.c.brand)}</span>
-      <span class="ttl2">${esc(it.c.title)}</span><span class="yrs">${esc(yrs)}</span><span class="more">Details ›</span></button>
+    return `<th scope="col"><div class="car"><button type="button" class="open" data-open="${esc(it.key)}"><img src="${esc(it.c.card || it.c.ext)}" alt=""><span class="brand">${esc(it.c.brand)}</span>
+      <span class="ttl2">${esc(it.c.title)}</span><span class="yrs">${esc(yrs)}</span><span class="more">Details <span aria-hidden="true">›</span></span></button>
       <button type="button" class="rm" data-hl="${esc(it.key)}" aria-label="Remove ${esc(nameOf(it.key))} from My Picks">Remove</button></div></th>`;
   }).join("");
   let body = "";
@@ -1135,7 +1139,7 @@ function compareTable(list) {
     // every group after the first names the cars again: the photos at the top are long gone by then
     if (rowsHtml) body += `<tr class="grp${top ? " sortgrp" : ""}"><th scope="rowgroup">${esc(g)}</th>${body ? names : `<td colspan="${list.length}"></td>`}</tr>` + rowsHtml;
   }
-  return `<div class="cmpwrap"><table class="cmp"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  return `<div class="cmpwrap"><table class="cmp"><thead><tr><th scope="col"><span class="sr">Cars</span></th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 // ---- detail sheet ----
