@@ -25,6 +25,8 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 | `tools/build_data.py` | Groups the rows into cards and writes `site/data.js` (rules in `tools/sitedata.py`). |
 | `tools/export_sheet.py` | Writes the current data as an .xlsx laid out for the Google Sheet (to start or rebuild the sheet). |
 | `tools/report_gaps.py` | Keeps the "Missing data on the site" issue up to date. |
+| `tools/check_links.py`, `tools/site_links.js` | Checks the outside links on the car pages and keeps the "Broken links on the site" issue up to date. |
+| `.github/workflows/check-links.yml` | Runs the link check every Monday, when an update from the sheet changes a link, and on demand. |
 | `.github/workflows/sheet-sync.yml` | On a ping from the sheet, and daily: reads the sheet and publishes any change. |
 | `tools/google-sheet/ping-site.gs` | The Apps Script in the Google Sheet that pings the workflow after an edit. |
 | `tools/build_page.py` | Wraps `web/page.html` into `site/index.html`, then runs `build_sw.py`. |
@@ -87,6 +89,25 @@ in `web/page.html` (`COST_PARTS`, `costTip`). `tools/sitedata.py` holds the same
 sheet, adds a line to the "Missing data on the site" issue if the sheet's 5-year cost or fuel cost no longer follows
 from them, or if a row's description names a different generation than its card.
 
+## Link check
+
+`.github/workflows/check-links.yml` runs `tools/check_links.py` every Monday, after an update from the sheet that
+changes any link (a new car, year or link slug), after a change to the page on `main`, and on demand (Actions > Check outside links > Run
+workflow). It checks every outside link on the car pages: KBB, NHTSA, IIHS, Consumer Reports, RepairPal, CarGurus
+and Carsurvey.
+
+- The links are made by the page's own link code (`tools/site_links.js` reads it out of `web/page.html`), so the
+  check can't drift from what visitors get.
+- nhtsa.gov turns scripts away, so NHTSA links are checked through `api.nhtsa.gov`: the model name in the link must be
+  one NHTSA lists for that year and make. A wrong name there shows "something went wrong" in a browser, not a 404.
+- A link is called broken only on a clear answer: "not found", KBB sending it on to another year or to its car finder,
+  or CarGurus not knowing the car id. A site that turns the check away is counted as "could not check" and never
+  reported as broken; the run's summary page shows how many links per site were checked.
+- Broken links go on the issue "Broken links on the site", assigned to the repository owner, with the Cards tab cell
+  to fix. It gets a comment only when another link breaks and closes itself when all work again.
+- `data/known-link-problems.json` lists links to leave out of the check (`[{"url": "...", "why": "..."}]`), for a
+  link the check gets wrong.
+
 ## Tests
 
 `.github/workflows/tests.yml` runs two checks on every pull request and push to `main`:
@@ -95,6 +116,8 @@ from them, or if a row's description names a different generation than its card.
   (which card a row goes on, asking prices, Safety and Reliability levels, the Add a car tab's precedence), the
   5-year cost math, that `web/page.html` uses the same cost figures as `tools/sitedata.py`, and that `site/data.js`
   is what `tools/build_data.py` makes from `data/`.
+- **data** also runs `tests/test_links.py`: the rules of the link check (above) against made-up answers, and that
+  every kind of outside link the page makes is one the check covers. It does not go on the network.
 - **site** (`tests/e2e`, Playwright in Chromium at iPhone 13 mini and desktop sizes): the page as the deploy builds it
   from `web/page.html`. Cards, By year, filters and sorting; opening a car, Back and links to a car; My Picks,
   Banished, year cards and Undo; shared links (the banner, a visitor's own picks left alone until Save as mine,
