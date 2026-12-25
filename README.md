@@ -25,6 +25,7 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 | `tools/build_data.py` | Groups the rows into cards and writes `site/data.js` (rules in `tools/sitedata.py`). |
 | `tools/export_sheet.py` | Writes the current data as an .xlsx laid out for the Google Sheet (to start or rebuild the sheet). |
 | `tools/report_gaps.py` | Keeps the "Missing data on the site" issue up to date. |
+| `tools/ping_check.py`, `data/ping-check.json` | Notices when the sheet stops telling the site about edits (see When the sheet stops pinging), and what it noted. |
 | `tools/check_links.py`, `tools/site_links.js` | Checks the outside links on the car pages and keeps the "Broken links on the site" issue up to date. |
 | `.github/workflows/check-links.yml` | Runs the link check every Monday, when an update from the sheet changes a link, and on demand. |
 | `.github/workflows/sheet-sync.yml` | On a ping from the sheet, and daily: reads the sheet and publishes any change. |
@@ -75,12 +76,33 @@ The car data lives in a Google Sheet, and anyone who can edit the sheet can chan
 - After adding a lookup to `data/added-cars.json`, run `python3 tools/build_data.py` and commit `site/data.js` too if
   it changed: the tests compare the two. The change on `main` starts the sheet sync, so the car goes live within minutes.
 - Missing data: after each run the issue "Missing data on the site" lists empty cells (RepairPal, KBB, CR, Geico...).
-  GitHub emails when new gaps appear. It closes itself when nothing is missing.
+  GitHub emails when new gaps appear. It closes itself when nothing is missing. The same issue tells when the sheet
+  could not be used and when its pings have stopped.
 - Scheduled workflows stop after 60 days without a commit to the repository; GitHub emails before that, and
   re-enabling it is one click under Actions.
 
 To start the sheet from the current data: `python3 tools/export_sheet.py driver-decider-sheet.xlsx`, upload it to
 Google Drive, open it with Google Sheets (File > Save as Google Sheets), share it, and put its link in the secret.
+
+### When the sheet stops pinging
+
+The pings stop without a word when the script's GitHub token ends or when the script loses its trigger. Edits then go
+live with the daily run only. Each run of `sheet-sync.yml` checks for this: when it finds an edit and the sheet has not
+pinged in the day before, it notes the time in `data/ping-check.json`. If no ping has come by the next daily run either,
+the issue "Missing data on the site" says so. The next ping takes the warning away.
+
+To fix it, pick Driver Decider > Update site now in the sheet.
+
+- **It says it could not reach GitHub:** the token has ended, and GitHub can't restore one that has. Make a new one with
+  [this form](https://github.com/settings/personal-access-tokens/new?name=Driver+Decider+sheet&target_name=simonkuhn&expires_in=366&actions=write).
+  The link fills it in for a year; without it GitHub proposes 30 days. Under Repository access choose Only select
+  repositories, then `driverdecider`, and press Generate token. In the sheet, open Extensions > Apps Script > Project
+  Settings and put the new token in the script property `GITHUB_TOKEN`. Then pick Update site now again.
+- **It says the site will update:** the token works. If edits still don't go live within minutes, open Extensions > Apps
+  Script and run `setUp` once: it puts the trigger back.
+
+A run started by hand on GitHub looks like a ping, so it takes the warning away too. An edit made by another script or
+through Google's API never sends a ping: Google starts no trigger for those.
 
 ## Changing the page
 
@@ -126,6 +148,8 @@ and Carsurvey.
   `site/data.js` is what `tools/build_data.py` makes from `data/`.
 - **data** also runs `tests/test_links.py`: the rules of the link check (above) against made-up answers, and that
   every kind of outside link the page makes is one the check covers. It does not go on the network.
+- **data** also runs `tests/test_ping_check.py`: which changes in the sheet count as an edit, when an edit without a
+  ping is told, and that the missing-data issue tells it once.
 - **site** (`tests/e2e`, Playwright in Chromium at iPhone 13 mini and desktop sizes): the page as the deploy builds it
   from `web/page.html`. Cards, By year, filters and sorting; opening a car, Back and links to a car; My Picks,
   Banished, year cards and Undo; shared links (the banner, a visitor's own picks left alone until Save as mine,

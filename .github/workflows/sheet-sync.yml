@@ -56,6 +56,18 @@ jobs:
             python3 tools/import_sheet.py "$RUNNER_TEMP/sheet.xlsx" || [ $? -eq 2 ]
           fi
 
+      # If the sheet's pings stop (its script's GitHub token ended), edits wait for the daily run and nobody is told. This
+      # notes an edit that came without a ping, and the last step tells once no ping follows. A failure here marks only
+      # this step: it must not hold up the update.
+      - name: Check that the sheet still pings
+        if: steps.sheet.outputs.skip != '1'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/sheet-sync.yml/runs?event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0].created_at // ""')
+          python3 tools/ping_check.py "$RUNNER_TEMP/sheet.xlsx" "$last"
+
       - name: Publish
         if: steps.sheet.outputs.skip != '1'
         env:
