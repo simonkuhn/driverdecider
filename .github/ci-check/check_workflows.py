@@ -82,14 +82,14 @@ def check(name, text, public=False):
     names = keys(jobs[1:], 2) if jobs else []
     if re.search(r"^(on|['\"]on['\"]|true)\s*:", text, re.M) and re.search(r"^jobs\s*:", text, re.M) and not names:
         raise ValueError("%s: its jobs could not be read (they should be indented by two spaces)" % name)
-    if not tested or not names:
+    if not names:
         return found
 
+    top = "\n".join(l for l in lines if l not in jobs)
     for event, body in events.items():
         if not re.search(r"^\s*paths(-ignore)?\s*:", body, re.M) and not re.search(r"changed|paths-filter", text):
             add("unrelated", "-", "on %s it runs whatever the change touched: give it paths, or a job that looks at what changed" % event)
-    top = "\n".join(l for l in lines if l not in jobs)
-    if not re.search(r"^concurrency\s*:", top, re.M) and not all(block(block(jobs[1:], n, 2)[1:], "concurrency", 4) for n in names):
+    if tested and not re.search(r"^concurrency\s*:", top, re.M) and not all(block(block(jobs[1:], n, 2)[1:], "concurrency", 4) for n in names):
         add("repeat", "-", "no concurrency group: an older run goes on after a newer push")
     push = events.get("push")
     if push is not None and re.search(r"\bmain\b", push) and (len(events) > 1 or re.search(r"branches\s*:\s*\[[^\]]*,", push)
