@@ -50,11 +50,25 @@ jobs:
         run: |
           pip install --quiet pillow openpyxl
           # the outside links as they are before the update, to see below whether it changes any
-          node tools/site_links.js > "$RUNNER_TEMP/links-before.txt" 2>/dev/null || true
+          node tools/site_links.js > "$RUNNER_TEMP/links-before.txt" \
+            || echo "::warning::The outside links could not be listed, so they are all checked after this update."
           if [ ! -f import-error.txt ]; then
-            # exit code 2 = the sheet looked broken: nothing changed, the reason is in import-error.txt
+            # exit code 2 = the sheet looked broken: nothing changed, the reason is in import-error.txt. Any other error
+            # stops this run before it publishes anything
             python3 tools/import_sheet.py "$RUNNER_TEMP/sheet.xlsx" || [ $? -eq 2 ]
           fi
+
+      # If the sheet's pings stop (its script's GitHub token ended), edits wait for the daily run and nobody is told. This
+      # notes an edit that came without a ping, and the last step tells once no ping follows. A failure here marks only
+      # this step: it must not hold up the update.
+      - name: Check that the sheet still pings
+        if: steps.sheet.outputs.skip != '1'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/sheet-sync.yml/runs?event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0].created_at // ""')
+          python3 tools/ping_check.py "$RUNNER_TEMP/sheet.xlsx" "$last"
 
       - name: Publish
         if: steps.sheet.outputs.skip != '1'
@@ -71,12 +85,15 @@ jobs:
           # a push made with the workflow's token does not start other workflows, so start the deploy here
           gh workflow run pages.yml --ref main
           # a new car, year or link slug changes the outside links on the car pages: check them now rather than next Monday
-          if ! node tools/site_links.js 2>/dev/null | cmp -s - "$RUNNER_TEMP/links-before.txt"; then
-            gh workflow run check-links.yml --ref main || true
+          if node tools/site_links.js > "$RUNNER_TEMP/links-after.txt" && cmp -s "$RUNNER_TEMP/links-before.txt" "$RUNNER_TEMP/links-after.txt"; then
+            echo "No outside link changed."
+          else
+            gh workflow run check-links.yml --ref main || echo "::warning::The link check could not be started. It runs again on Monday."
           fi
 
       - name: Report missing data
-        if: steps.sheet.outputs.skip != '1'
+        # also after an update that failed with a reason, so the issue says the change is not on the site
+        if: steps.sheet.outputs.skip != '1' && (success() || hashFiles('import-error.txt') != '')
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/report_gaps.py import-error.txt

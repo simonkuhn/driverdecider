@@ -48,8 +48,7 @@ GIVEN = ['CR reliability (0-100)', 'CR owner satisfaction (0-100)', 'Summary', '
 READY = ['KBB private party $', 'Description', 'Size', 'Gas/Hybrid', 'Combined MPG']
 
 
-def low(v):
-    return re.sub(r'\s+', ' ', str(v if v is not None else '').strip().lower())
+low = S.low
 
 
 def key(brand, model, year, trim):
@@ -74,13 +73,6 @@ def headings(cells, extra=()):
     return [None if not c or c.startswith('#') else names.get(plain(c), c) for c in S.header(cells)]
 
 
-def body_style(v):
-    """A typed body style as the site spells it: 'hatchback', '4-door sedan' and 'SUV' are 'Hatchback', 'Sedan' and 'SUV'."""
-    has = [name for word, name in (('sedan', 'Sedan'), ('hatch', 'Hatchback'), ('convertible', 'Convertible'), ('suv', 'SUV'),
-                                   ('wagon', 'Wagon')) if word in low(v)]
-    return 'Sedan or hatchback' if has == ['Sedan', 'Hatchback'] else has[0] if len(has) == 1 else v
-
-
 def read_tab(ws, extra=()):
     """The Add a car tab as ({row number: {column: value}}, [what is wrong with the tab itself]). extra = the columns
     people added to the Comparison tab, which count here too."""
@@ -100,9 +92,8 @@ def read_tab(ws, extra=()):
     for n, r in typed:
         row = {h: v for h, v in zip(head, r) if h and v is not None}
         unused += [h for h in row if h not in known and h not in unused]
+        row = {h: S.read(h, v) for h, v in row.items()}
         if low(row.get('Brand')) == 'vw': row['Brand'] = 'Volkswagen'
-        if 'Body style' in row: row['Body style'] = body_style(row['Body style'])
-        if S.PICK in row: row[S.PICK] = 'Yes' if low(row[S.PICK]) in ('yes', 'y', 'true', 'x', '1') else None  # true = a ticked checkbox
         if any(k in row for k in KEYS): out[str(n)] = row
     return out, [f'the site has no "{h}" column, so what is typed in it is not used. Give it the name of a Comparison '
                  'column, or put # before its name if it is not meant for the site' for h in unused]
@@ -212,10 +203,10 @@ def merge(tab_rows, lookups, cards, comparison):
             continue
         first[k] = n
         e = lookup_for(t, lookups.get('cars', []))
-        looked = dict(e.get('values') or {}) if e else {}
+        looked = {h: S.read(h, v) for h, v in (e.get('values') or {}).items()} if e else {}
         given = {k: v for k, v in t.items() if k != 'Trim'}
         # the name beside the year on the site: the typed trim, unless the lookup gives a clearer label
-        if S.blank(t.get(S.TRIM)) and S.blank(looked.get(S.TRIM)) and not S.blank(t.get('Trim')): given[S.TRIM] = t['Trim']
+        if S.blank(t.get(S.TRIM)) and S.blank(looked.get(S.TRIM)) and not S.blank(t.get('Trim')): given[S.TRIM] = S.read(S.TRIM, t['Trim'])
         base = dict(looked); base.update(given)
         x = dict(looked); x.update(derive(base)); x.update(given)
         x['_tab'] = TAB

@@ -5,7 +5,7 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 
 - One card per car generation, or one per model year with the By model / By year switch. Top Picks carry a gold star.
 - Tap a card for every version (year and trim) with price, 5-year cost, insurance, MPG, safety and reliability ratings,
-  and links to KBB, NHTSA, IIHS, Consumer Reports, RepairPal and an Autotrader search for that model and year.
+  and links to KBB, NHTSA, IIHS, Consumer Reports, RepairPal, Carsurvey and a CarGurus search for that model and year.
 - Dropdowns for shape, drivetrain, fuel type, safety level, reliability, sort and a price cap.
 - Add a car to My Picks (bookmark) to keep it at the top and compare your picks in a table, or banish it to get it out
   of the list. Both are kept in the browser's local storage (`driverdecider.v1`). A first visit starts with the
@@ -25,6 +25,7 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 | `tools/build_data.py` | Groups the rows into cards and writes `site/data.js` (rules in `tools/sitedata.py`). |
 | `tools/export_sheet.py` | Writes the current data as an .xlsx laid out for the Google Sheet (to start or rebuild the sheet). |
 | `tools/report_gaps.py` | Keeps the "Missing data on the site" issue up to date. |
+| `tools/ping_check.py`, `data/ping-check.json` | Notices when the sheet stops telling the site about edits (see When the sheet stops pinging), and what it noted. |
 | `tools/check_links.py`, `tools/site_links.js` | Checks the outside links on the car pages and keeps the "Broken links on the site" issue up to date. |
 | `.github/workflows/check-links.yml` | Runs the link check every Monday, when an update from the sheet changes a link, and on demand. |
 | `.github/workflows/sheet-sync.yml` | On a ping from the sheet, and daily: reads the sheet and publishes any change. |
@@ -59,8 +60,11 @@ The car data lives in a Google Sheet, and anyone who can edit the sheet can chan
   or an image URL). The workflow copies and resizes it into `site/img`. Blank keeps the current photo; a new card
   without one gets a plain gray picture.
 - Safety checks: if a tab or a known column is missing, or the Comparison tab has under half the rows the site has,
-  nothing changes and the issue says why. A single row without a price, year or matching card is left off the site
-  and listed in the issue, and the rest still goes live.
+  nothing changes and the issue says why. A single row without a price, year or matching card, or for a car and version
+  that another row already has, is left off the site and listed in the issue, and the rest still goes live.
+- Cells are read as they were meant, however they were typed (`read` in `tools/sitedata.py`): the price `$10,090` typed as
+  text is a number, `Medium` is the level `Med`, a ticked checkbox under Top pick is `Yes`, and a formula that doesn't
+  work out (`#DIV/0!`) counts as an empty cell.
 - **Adding a car: the Add a car tab.** One row per model year with only Brand, Model, Year, Trim and Body style
   (plus, when known, the Consumer Reports scores, a Summary, Top pick and Notes), under those names in row 1, one name
   per cell. The rest is looked up later and kept in `data/added-cars.json`, which the sheet sync never overwrites;
@@ -75,12 +79,33 @@ The car data lives in a Google Sheet, and anyone who can edit the sheet can chan
 - After adding a lookup to `data/added-cars.json`, run `python3 tools/build_data.py` and commit `site/data.js` too if
   it changed: the tests compare the two. The change on `main` starts the sheet sync, so the car goes live within minutes.
 - Missing data: after each run the issue "Missing data on the site" lists empty cells (RepairPal, KBB, CR, Geico...).
-  GitHub emails when new gaps appear. It closes itself when nothing is missing.
+  GitHub emails when new gaps appear. It closes itself when nothing is missing. The same issue tells when the sheet
+  could not be used and when its pings have stopped.
 - Scheduled workflows stop after 60 days without a commit to the repository; GitHub emails before that, and
   re-enabling it is one click under Actions.
 
 To start the sheet from the current data: `python3 tools/export_sheet.py driver-decider-sheet.xlsx`, upload it to
 Google Drive, open it with Google Sheets (File > Save as Google Sheets), share it, and put its link in the secret.
+
+### When the sheet stops pinging
+
+The pings stop without a word when the script's GitHub token ends or when the script loses its trigger. Edits then go
+live with the daily run only. Each run of `sheet-sync.yml` checks for this: when it finds an edit and the sheet has not
+pinged in the day before, it notes the time in `data/ping-check.json`. If no ping has come by the next daily run either,
+the issue "Missing data on the site" says so. The next ping takes the warning away.
+
+To fix it, pick Driver Decider > Update site now in the sheet.
+
+- **It says it could not reach GitHub:** the token has ended, and GitHub can't restore one that has. Make a new one with
+  [this form](https://github.com/settings/personal-access-tokens/new?name=Driver+Decider+sheet&target_name=simonkuhn&expires_in=366&actions=write).
+  The link fills it in for a year; without it GitHub proposes 30 days. Under Repository access choose Only select
+  repositories, then `driverdecider`, and press Generate token. In the sheet, open Extensions > Apps Script > Project
+  Settings and put the new token in the script property `GITHUB_TOKEN`. Then pick Update site now again.
+- **It says the site will update:** the token works. If edits still don't go live within minutes, open Extensions > Apps
+  Script and run `setUp` once: it puts the trigger back.
+
+A run started by hand on GitHub looks like a ping, so it takes the warning away too. An edit made by another script or
+through Google's API never sends a ping: Google starts no trigger for those.
 
 ## Changing the page
 
@@ -126,12 +151,15 @@ and Carsurvey.
   `site/data.js` is what `tools/build_data.py` makes from `data/`.
 - **data** also runs `tests/test_links.py`: the rules of the link check (above) against made-up answers, and that
   every kind of outside link the page makes is one the check covers. It does not go on the network.
+- **data** also runs `tests/test_report_gaps.py`: what counts as newly missing, and so sends an email.
+- **data** also runs `tests/test_ping_check.py`: which changes in the sheet count as an edit, and when an edit that came
+  without a ping is told.
 - **site** (`tests/e2e`, Playwright): the page as the deploy builds it from `web/page.html`, in Chromium at iPhone 13
   mini and desktop sizes, and in WebKit at iPhone 13 mini size. WebKit is Safari's engine; this is a test build of it,
-  close to Safari on an iPhone but not the same. Cards, By year, filters and sorting; opening a car, Back and links to a
-  car; My Picks, Banished, year cards and Undo; the page staying where it was scrolled to when the list changes; shared
-  links (the banner, a visitor's own picks left alone until Save as mine, tracking tags and mistyped links); the 5-year
-  cost breakdown with and without insurance.
+  close to Safari on an iPhone but not the same. Cards, By year, filters and sorting; opening a car, on which version,
+  Back and links to a car; My Picks, Banished, year cards and Undo; the page staying where it was scrolled to when the
+  list changes; shared links (the banner, a visitor's own picks left alone until Save as mine, tracking tags and
+  mistyped links); the 5-year cost breakdown with and without insurance.
 
 The tests don't depend on which cars the sheet holds or what they cost: number checks use the made-up cars in
 `tests/fixtures/data.js`. Run them locally with:
