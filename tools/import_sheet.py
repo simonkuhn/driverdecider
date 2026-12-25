@@ -178,10 +178,9 @@ def main(path):
         raise Stop('Google sent something that is not a spreadsheet. Is the sheet shared as "Anyone with the link: Viewer"?')
     rows = read_comparison(tab(wb, 'Comparison'))
     cards = read_cards(tab(wb, 'Cards'))
-    try:
-        added = A.read_tab(tab(wb, A.TAB))
-    except Stop:
-        added = {}  # the Add a car tab is optional
+    ws = A.find_tab(wb.worksheets)  # the Add a car tab is optional
+    added, notes = A.read_tab(ws, S.extras(rows['1'])) if ws is not None else ({}, [])
+    print('Add a car tab:', 'not in the sheet' if ws is None else f'{len(added)} cars')
     # make sure a broken sheet can't empty the site
     if os.path.exists(S.ROWS):
         before = len(json.load(open(S.ROWS))) - 1
@@ -200,12 +199,13 @@ def main(path):
     keep = [k for _, k in S.CARD_COLUMNS] + ['added', 'extSrc', 'intSrc', 'extFile', 'cardFile', 'intFile', 'tone', 'placeholder', 'photoErrors']
     json.dump([{k: c.get(k) for k in keep} for c in cards], open(S.CARDS, 'w'), indent=1, ensure_ascii=False)
     groups, problems, changed = build_data.build()
-    write_gaps(groups, problems)
+    write_gaps(groups, problems, notes)
 
 
-def write_gaps(groups, problems):
+def write_gaps(groups, problems, notes=()):
+    """data/gaps.json: what is missing, one line each. notes = what is wrong with the Add a car tab as a whole."""
     known = json.load(open(KNOWN)) if os.path.exists(KNOWN) else []
-    out = []
+    out = [dict(car=f'{A.TAB} tab', what=note) for note in notes]
     for g in S.gaps(groups, problems):
         if 'cells' in g:
             g['cells'] = [k for k in g['cells'] if not any(x['car'] == g['car'] and x['cell'] == k for x in known)]
