@@ -1,6 +1,6 @@
 // My Picks and Banished, kept in this browser's local storage.
 const { test, expect } = require("@playwright/test");
-const { watchErrors, open, keys, saved, cars } = require("./helpers");
+const { watchErrors, useFixture, open, keys, choose, saved, cars } = require("./helpers");
 
 const DEF_HL = ["impreza4", "impreza5", "corolla10", "corolla11"];
 let errors;
@@ -12,6 +12,25 @@ test("a first visit starts with the default picks, and nothing is saved until a 
   const ids = (await cars(page)).map((c) => c.id);
   expect((await keys(page, "hl")).sort()).toEqual(DEF_HL.filter((x) => ids.includes(x)).sort());
   expect(await saved(page)).toBeNull();
+});
+
+test("a first visit says how many cars My Picks starts with", async ({ page }) => {
+  // two of the four starting picks are gone from the sheet
+  await useFixture(page, ';CARS[0].id = "impreza4"; CARS[1].id = "corolla11";');
+  await open(page);
+  await expect(page.locator(".sect.hl .hint")).toContainText("My Picks starts with two cars.");
+  await page.locator('#view [data-view="year"]').click(); // three year cards, still two cars
+  await expect(page.locator(".sect.hl .hint")).toContainText("My Picks starts with two cars.");
+});
+
+test("the menu names the list as its heading does when the filters hide every pick", async ({ page }) => {
+  await useFixture(page);
+  await open(page);
+  await page.locator('.card[data-id="gamma"] [data-hl]').click(); // $10,500
+  await page.locator('.card[data-id="alpha"] [data-ban]').click();
+  await choose(page, "max", "9000");
+  await expect(page.locator(".sect.rest h2")).toHaveText("The rest");
+  await expect(page.locator('#jump [data-jump="rest"] span').first()).toHaveText("The rest");
 });
 
 test("adding a car to My Picks is kept after a reload, and Undo takes it back", async ({ page }) => {

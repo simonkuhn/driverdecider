@@ -603,7 +603,7 @@ for (const c of CARS) for (const r of c.rows) if (!r.asking) {
   r._kbbMiles = pm > 0;
   r["Est. miles"] = r._kbbMiles ? pm : Math.round((Date.now() - new Date(r.Year, 0, 1)) / (365.25 * 864e5) * 12) * 1000;
 }
-// the middle of your list: the median of every model year you haven't banished
+// the middle of your list: the median of every version you haven't banished
 const typical = () => {
   const rows = CARS.flatMap((c) => c.rows.filter((r) => !banKey(c.id) && !banKey(c.id + "@" + r.Year)));
   const ins = rows.map((r) => r._ins5).filter((v) => v != null);
@@ -712,7 +712,7 @@ const L = {
   cr: (c, y) => `https://www.consumerreports.org/cars/${c.make}/${c.crModel || c.model}/${y}/overview/`,
   repairpal: (c) => `https://repairpal.com/reliability/${c.make}/${c.model}`,
   // CarGurus model ids (from its car picker); search within 100 miles of San Francisco
-  cargurus: (c, y1, y2) => `https://www.cargurus.com/search?zip=94101&distance=100&entityId=${c.cg}&startYear=${y1}&endYear=${y2 || y1}`,
+  cargurus: (c, y1, y2) => c.cg ? `https://www.cargurus.com/search?zip=94101&distance=100&entityId=${c.cg}&startYear=${y1}&endYear=${y2 || y1}` : "",
   geico: () => "https://www.geico.com/auto-insurance/",
 };
 const a = (href, text) => href ? `<a class="ext" href="${esc(href)}" target="_blank" rel="noopener">${text}</a>` : text;
@@ -841,19 +841,22 @@ function infoStat(rows) {
   if (ui.sort === "costins") { const v = nums("_withIns"); return v.length ? ["<i>5-year cost with insurance from</i><u>With insurance</u>", money(Math.min(...v))] : ["<i>5-year cost with insurance</i><u>With insurance</u>", "No quote"]; }
   return ["5-year cost<i> from</i>", money(Math.min(...nums("5-year cost $")))];
 }
+// a car is a Top Pick when any of its versions is; a card for one year goes by that year's
+const isPick = (c, year) => c.rows.some((r) => r["Top pick"] === "Yes" && (!year || r.Year === year));
+const summaryOf = (c) => (c.rows.find((r) => r.Summary) || {}).Summary || "";
 const levelsLine = (rows, k) => { const v = [...new Set(rows.map((r) => r[k]).filter(Boolean))]; return v.sort((p, q) => (RANK[q] || 0) - (RANK[p] || 0)).join("/"); };
 function card(it, mode) {
   const c = it.c, rows = it.rows, key = it.key;
   const prices = rows.map((r) => r["KBB private party $"]);
   // years with an empty MPG cell are left out (an empty cell would count as 0); with none left, the card shows a dash
   const mpgs = rows.map((r) => r["Combined MPG"]).filter((v) => v != null && v !== "" && !isNaN(v)), mpg = mpgs.length ? range(mpgs, String) : "";
-  const pick = c.rows.some((r) => r["Top pick"] === "Yes");
+  const pick = isPick(c, it.year);
   const safety = levelsLine(rows, "Safety level (High/Med/Low)"), rel = levelsLine(rows, "Reliability (High/Med/Low)"), power = levelsLine(rows, "Power level");
   const nV = rows.length, years = yearsOf(rows);
   const hl = hlKey(key);
   const long = c.title.length > 8 ? " long" : "";
   const contain = c.contain ? " contain" : "";
-  const summary = c.rows[0].Summary || "", stub = infoStat(rows);
+  const summary = summaryOf(c), stub = infoStat(rows);
   return `<article class="card${hl ? " hlt" : ""}${mode === "gone" ? " gone" : ""}" data-id="${key}" style="--tone:${c.tone}">
     <button type="button" class="poster" data-open="${key}">
       <img class="shot${contain}" src="${esc(c.card || c.ext)}" alt="">
@@ -902,15 +905,15 @@ function writeUrl() {
     localStorage.setItem(KEY + ".qs", JSON.stringify(l.slice(-60))); localStorage.setItem(KEY + ".q", own);
   } catch {}
 }
-const isPick = (c) => c.rows.some((r) => r["Top pick"] === "Yes");
 function section(id, title, items, mode, hidden = 0) {
   if (!items.length && !hidden) return "";
   const shut = !!closed[id];
   const note = id === "rest" && fresh
     ? '<p class="hint">Tap the bookmark to add a car to My Picks at the top. Tap the crossed-out eye to banish it from your list. A gold ★ marks a Top Pick.</p>' : "";
   // a first visit: say where the cars already in My Picks came from
+  const n = ["", "one car", "two cars", "three cars", "four cars"][new Set(items.map((x) => x.c.id)).size];
   const starter = id === "hl" && fresh && items.length && !hidden && saved.hl.length === DEF_HL.length && DEF_HL.every((x) => saved.hl.includes(x))
-    ? '<p class="hint">My Picks starts with four cars. Tap a bookmark to take one out or to add another.</p>' : "";
+    ? `<p class="hint">My Picks starts with ${n}. Tap a bookmark to take one out or to add another.</p>` : "";
   // picks the filters are hiding are counted, so they don't look lost
   const hid = hidden ? `<p class="hint">${hidden === 1 ? "1 of your picks is" : hidden + " of your picks are"} hidden by the filters. <button type="button" class="clear" data-clear>Clear filters</button></p>` : "";
   return `<section class="sect ${id}${shut ? " closed" : ""}" aria-labelledby="h-${id}">
@@ -962,12 +965,13 @@ function render() {
     (hlKey(it.key) ? hls : rest).push(x);
   }
   sorted(hls); sorted(picks); sorted(rest); sorted(gone);
+  const restName = hls.length || hidPicks ? "The rest" : "All cars";
   $("sections").innerHTML =
     section("hl", "My Picks", hls, undefined, hidPicks) +
-    section("rest", hls.length || hidPicks ? "The rest" : "All cars", rest) +
+    section("rest", restName, rest) +
     section("gone", "Banished", gone, "gone");
   fillGrids();
-  renderJump([["hl", "My Picks", hls], ["rest", hls.length ? "The rest" : "All cars", rest], ["gone", "Banished", gone]].filter((x) => x[2].length));
+  renderJump([["hl", "My Picks", hls], ["rest", restName, rest], ["gone", "Banished", gone]].filter((x) => x[2].length));
   const shown = hls.length + rest.length;
   $("empty").hidden = shown > 0;
   // nothing to show: say whether the filters or the Banished list is the reason
@@ -1225,7 +1229,7 @@ function costBreak(r) {
     COST_VIEW !== "b" || di == null ? "" : Math.abs(di) < 300 ? `<span class="vs">About the same as the middle of your list</span>`
       : `<span class="vs ${di > 0 ? "up" : "down"}">${money(Math.abs(di))} ${di > 0 ? "more" : "less"} than the middle of your list</span>`}</li>`;
   const open = !!ui.costOpen;
-  return `<button type="button" class="costtog" aria-expanded="${open}"><span>${open ? "Hide breakdown" : "Show breakdown"}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="costbody"${open ? "" : " hidden"}>${bar}<ul class="costparts">${li}${insLi}</ul>${COST_VIEW === "b" && TYPICAL.n ? `<p class="costnote">The middle of your list is the middle value among the ${TYPICAL.n} model years you haven't banished.</p>` : ""}</div>`;
+  return `<button type="button" class="costtog" aria-expanded="${open}"><span>${open ? "Hide breakdown" : "Show breakdown"}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="costbody"${open ? "" : " hidden"}>${bar}<ul class="costparts">${li}${insLi}</ul>${COST_VIEW === "b" && TYPICAL.n ? `<p class="costnote">The middle of your list is the middle value among the ${TYPICAL.n} version${TYPICAL.n === 1 ? "" : "s"} you haven't banished.</p>` : ""}</div>`;
 }
 const costTip = (r) => {
   const prem = /premium/.test(r["Gas/Hybrid"] || "");
@@ -1299,7 +1303,7 @@ function openDetail(key, vi) {
     morePairs.push([k + (varies(k) ? ", " + vlabel(r) : ""), esc(typeof v === "number" ? num(v) : v)]);
   }
   const dkey = byYear ? id + "@" + r.Year : id;
-  const pick = rows.some((x) => x["Top pick"] === "Yes"), hl = hlKey(dkey);
+  const pick = isPick(c, byYear && r.Year), summary = summaryOf(c), hl = hlKey(dkey);
   dlg.dataset.car = id; dlg.dataset.scope = byYear ? "year" : "model";
   const keepToast = toastEl.parentNode === dlg;
   const y1 = rows[0].Year, y2 = rows[rows.length - 1].Year;
@@ -1314,7 +1318,7 @@ function openDetail(key, vi) {
         <span class="brand">${esc(c.brand)}</span>
         <h2 id="dTitle">${esc(c.title)}</h2>
         <span class="gen">${esc(c.gen)} · ${esc(yearsOf(rows))}</span>
-        ${rows[0].Summary ? `<p class="sum">${esc(rows[0].Summary)}</p>` : ""}
+        ${summary ? `<p class="sum">${esc(summary)}</p>` : ""}
         <div class="dacts">
           <button type="button" class="hl${hl ? " on" : ""}" data-hl="${dkey}" aria-pressed="${hl}">${hl ? ICON.markOn + " In My Picks" : ICON.mark + (byYear ? " Add " + r.Year + " to My Picks" : " Add to My Picks")}</button>
           <button type="button" data-ban="${dkey}">${ICON.ban} ${byYear ? "Banish " + r.Year : "Banish"}</button>
@@ -1328,7 +1332,7 @@ function openDetail(key, vi) {
           `<button type="button" data-vi="${i}" aria-pressed="${i === vi}" class="${matched.has(x) ? "" : "dim"}"><b>${esc(vlabel(x))}</b><small>${money(x["KBB private party $"])}</small></button>`).join("")}</div>` : ""}
         <p class="dfoot" style="margin:0 0 8px">${esc(plainDesc(r.Description))}</p>
         ${dl([...ROW_FIELDS(c, r), ...rowExtra])}
-        <a class="shop ext" href="${esc(L.cargurus(c, r.Year))}" target="_blank" rel="noopener">See every ${esc(r.Year + " " + c.title)} for sale on CarGurus</a>
+        ${c.cg ? `<a class="shop ext" href="${esc(L.cargurus(c, r.Year))}" target="_blank" rel="noopener">See every ${esc(r.Year + " " + c.title)} for sale on CarGurus</a>` : ""}
       </section>
       <section>
         <h3>The car${rows.length > 1 ? ", every version" : ""}</h3>
@@ -1342,7 +1346,7 @@ function openDetail(key, vi) {
       <section>
         <h3>Look it up</h3>
         <div class="links">
-          ${y1 !== y2 ? `<a class="ext" href="${esc(L.cargurus(c, y1, y2))}" target="_blank" rel="noopener">CarGurus, ${y1}–${y2}</a>` : ""}
+          ${c.cg && y1 !== y2 ? `<a class="ext" href="${esc(L.cargurus(c, y1, y2))}" target="_blank" rel="noopener">CarGurus, ${y1}–${y2}</a>` : ""}
           <a class="ext" href="${esc(L.kbb(c, r.Year))}" target="_blank" rel="noopener">Kelley Blue Book</a>
           ${L.nhtsa(c, r.Year) ? `<a class="ext" href="${esc(L.nhtsa(c, r.Year))}" target="_blank" rel="noopener">NHTSA crash tests and recalls</a>` : ""}
           ${L.iihs(c, r.Year, r) ? `<a class="ext" href="${esc(L.iihs(c, r.Year, r))}" target="_blank" rel="noopener">IIHS ratings</a>` : ""}
