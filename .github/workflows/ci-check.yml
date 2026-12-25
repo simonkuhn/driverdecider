@@ -1,0 +1,28 @@
+# Checks this repository's workflows for problems that kept coming back: something expensive on every run, the
+# same tests again for one change, tests the change doesn't touch. A new case fails the check; the ones that were
+# here before it are listed in .github/ci-check/known.txt and only counted (take a line out when it is fixed).
+# The script's top says how to keep a case on purpose. This repository is public, so its jobs stay on GitHub's
+# machines (--public).
+name: ci-check
+
+on:
+  pull_request:
+    paths: ['.github/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: This repository's workflows
+        run: python3 .github/ci-check/check_workflows.py --public --known .github/ci-check/known.txt
