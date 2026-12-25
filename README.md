@@ -62,14 +62,18 @@ The car data lives in a Google Sheet, and anyone who can edit the sheet can chan
   nothing changes and the issue says why. A single row without a price, year or matching card is left off the site
   and listed in the issue, and the rest still goes live.
 - **Adding a car: the Add a car tab.** One row per model year with only Brand, Model, Year, Trim and Body style
-  (plus, when known, the Consumer Reports scores, a Summary, Top pick and Notes). The rest is looked up later and kept
-  in `data/added-cars.json`, which the sheet sync never overwrites; `tools/added_cars.py` explains its format and,
-  run on its own, lists the cars waiting with a template for each. The site works out Est. miles, fuel and 5-year
-  cost, the reliability, safety and power levels and the links, so nobody copies formulas or card codes. A car goes
-  on the site once its lookup has a price, description, size, fuel type and MPG; until then the missing-data issue
-  lists it as waiting. A cell typed on the Add a car tab (under a Comparison column's exact name) beats the lookup,
-  and a Comparison row for the same brand, model, year and body style beats the Add a car row. A change to
-  `data/added-cars.json` on `main` starts the sheet sync, so a lookup goes live within minutes.
+  (plus, when known, the Consumer Reports scores, a Summary, Top pick and Notes), under those names in row 1, one name
+  per cell. The rest is looked up later and kept in `data/added-cars.json`, which the sheet sync never overwrites;
+  `tools/added_cars.py` explains its format and, run on its own, lists the cars waiting with a template for each. The
+  site works out Est. miles, fuel and 5-year cost, the reliability, safety and power levels and the links, so nobody
+  copies formulas or card codes. A car goes on the site once its lookup has a price, description, size, fuel type and
+  MPG; until then the missing-data issue lists it as waiting. A cell typed on the Add a car tab (under a Comparison
+  column's name) beats the lookup, and a Comparison row for the same car and trim beats the Add a car row.
+- No car typed there is skipped silently. Small slips are read as they were meant: a tab named `Add car`, a `Make`
+  column, all the names pasted into one cell. What can't be read (missing column names, a column the site doesn't
+  have, a range of years, the same car twice) is a line in the missing-data issue.
+- After adding a lookup to `data/added-cars.json`, run `python3 tools/build_data.py` and commit `site/data.js` too if
+  it changed: the tests compare the two. The change on `main` starts the sheet sync, so the car goes live within minutes.
 - Missing data: after each run the issue "Missing data on the site" lists empty cells (RepairPal, KBB, CR, Geico...).
   GitHub emails when new gaps appear. It closes itself when nothing is missing.
 - Scheduled workflows stop after 60 days without a commit to the repository; GitHub emails before that, and
@@ -117,9 +121,9 @@ and Carsurvey.
 `.github/workflows/tests.yml` runs two checks on every pull request and push to `main`:
 
 - **data** (`tests/test_data.py`, Python only): the build rules in `tools/sitedata.py` and `tools/added_cars.py`
-  (which card a row goes on, asking prices, Safety and Reliability levels, the Add a car tab's precedence), the
-  5-year cost math, that `web/page.html` uses the same cost figures as `tools/sitedata.py`, and that `site/data.js`
-  is what `tools/build_data.py` makes from `data/`.
+  (which card a row goes on, asking prices, Safety and Reliability levels, reading the Add a car tab and which value
+  wins there), the 5-year cost math, that `web/page.html` uses the same cost figures as `tools/sitedata.py`, and that
+  `site/data.js` is what `tools/build_data.py` makes from `data/`.
 - **data** also runs `tests/test_links.py`: the rules of the link check (above) against made-up answers, and that
   every kind of outside link the page makes is one the check covers. It does not go on the network.
 - **site** (`tests/e2e`, Playwright in Chromium at iPhone 13 mini and desktop sizes): the page as the deploy builds it

@@ -5,7 +5,8 @@
 They don't depend on which cars are in the sheet or what they cost: the rules are tested on made-up rows, and the
 real data is only checked for shape (every card has rows, every photo exists, data.js is up to date).
 """
-import datetime, json, os, re, sys, tempfile, unittest
+import contextlib, io, json, os, re, shutil, sys, tempfile, types, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -13,6 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import sitedata as S  # noqa: E402
 import added_cars as A  # noqa: E402
 import build_data  # noqa: E402
+import import_sheet  # noqa: E402
 
 PAGE = open('web/page.html', encoding='utf-8').read()
 
@@ -30,6 +32,15 @@ def card(**kw):
          'make': 'toyota', 'model': 'corolla', 'extFile': 'img/a.jpg', 'cardFile': 'img/a_card.jpg', 'intFile': 'img/a_int.jpg'}
     c.update(kw)
     return c
+
+
+class Sheet:
+    """A tab of the Google Sheet, as openpyxl hands it over."""
+    def __init__(self, title, *rows):
+        self.title, self.rows = title, rows
+
+    def iter_rows(self, values_only=True):
+        return iter(self.rows)
 
 
 def five_year(price, fuel, repair, maint):
@@ -96,10 +107,9 @@ class CostMath(unittest.TestCase):
         out = S.cost_drift([(card(), [(2, badfuel)])])
         self.assertEqual([o['what'].split(' of ')[0] for o in out], ['the yearly fuel cost'])
 
-    def test_est_miles(self):
-        self.assertEqual(A.est_miles(2014, datetime.date(2014, 1, 1)), 0)
-        self.assertEqual(A.est_miles(2014, datetime.date(2016, 1, 1)), 24000)
-        self.assertEqual(A.est_miles(2014, datetime.date(2016, 7, 2)), 30000)
+    def test_est_miles_is_left_to_the_page(self):
+        # it depends on the day, so in data.js it would make the same data build differently next month
+        self.assertNotIn('Est. miles', A.derive(row()))
 
 
 class Levels(unittest.TestCase):
@@ -193,6 +203,146 @@ class AddACar(unittest.TestCase):
         rows, problems, _ = A.merge(self.tab(), self.lookup(), [card()], [(2, row(Year=2015))])
         self.assertEqual(rows, [])
         self.assertIn('already on the Comparison tab', problems[0][2])
+
+    def test_same_car_or_another_trim(self):
+        # the Comparison tab writes the trim in the model's name, the site trim label or the priced trim
+        have = [(2, row(Model='Golf SE', Year=2016, **{'Body style': 'Hatchback', 'Priced trim': 'TSI SE, 4-door hatchback'})),
+                (3, row(Model='Accord', Year=2014, **{'Priced trim': 'LX, 4-door sedan'})),
+                (4, row(Model='Impreza', Year=2015, **{'Body style': 'Sedan or hatchback', 'Priced trim': '2.0i, 4-door sedan'}))]
+        same = lambda model, year, trim, body: A.on_comparison({'Brand': 'toyota', 'Model': model, 'Year': year, 'Body style': body}, trim, have)
+        self.assertTrue(same('Golf', 2016, 'SE', 'Hatchback'))
+        self.assertFalse(same('Golf', 2016, 'S', 'Hatchback'))
+        self.assertFalse(same('Golf', 2015, 'SE', 'Hatchback'))
+        self.assertTrue(same('accord', 2014, None, 'Sedan'))
+        self.assertTrue(same('Accord', 2014, 'lx', None))
+        self.assertFalse(same('Accord', 2014, 'EX-L', 'Sedan'))
+        self.assertTrue(same('Impreza', 2015, '2.0i', 'Hatchback'))
+        self.assertFalse(same('Impreza', 2015, '2.0i', 'Convertible'))
+
+    def test_year_must_be_one_year(self):
+        for year in ('2015-2016', '2015, 2016', 15, '1905-07-08T00:00:00'):
+            rows, problems, _ = A.merge(self.tab(Year=year), self.lookup(), [card()], [])
+            self.assertEqual(rows, [], year)
+            self.assertIn('one row for each', problems[0][2], year)
+        self.assertEqual(len(A.merge(self.tab(Year='2015'), self.lookup(), [card()], [])[0]), 1)
+
+    def test_same_car_typed_twice(self):
+        t = self.tab()
+        t['5'] = dict(t['2'], Model='corolla ')
+        rows, problems, _ = A.merge(t, self.lookup(), [card()], [])
+        self.assertEqual([n for n, _ in rows], [2])
+        self.assertEqual([(n, why) for n, _, why in problems], [(5, 'the same car is on row 2: delete one of the two rows')])
+
+    def test_sedan_and_hatchback_of_one_trim(self):
+        # each has its own lookup, and its own name beside the year
+        t = self.tab()
+        t['3'] = dict(t['2'], **{'Body style': 'Hatchback'})
+        lk = self.lookup()
+        lk['cars'][0]['body'] = 'Sedan'
+        rows, problems, _ = A.merge(t, lk, [card()], [])
+        self.assertEqual([(n, x[S.TRIM]) for n, x in rows], [(2, 'LE')])
+        self.assertIn('waiting to be looked up', problems[0][2])
+        hatch = self.lookup(**{'KBB private party $': 9500})['cars'][0]
+        lk['cars'].append(dict(hatch, body='hatchback'))
+        rows, problems, _ = A.merge(t, lk, [card()], [])
+        self.assertEqual(problems, [])
+        self.assertEqual([(x['KBB private party $'], x[S.TRIM]) for _, x in rows], [(9000, 'LE Sedan'), (9500, 'LE Hatchback')])
+
+    def test_lookup_can_label_the_trim(self):
+        (_, x), = A.merge(self.tab(), self.lookup(**{S.TRIM: 'LE Eco'}), [card()], [])[0]
+        self.assertEqual(x[S.TRIM], 'LE Eco')
+        (_, x), = A.merge(self.tab(**{S.TRIM: 'Mine'}), self.lookup(**{S.TRIM: 'LE Eco'}), [card()], [])[0]
+        self.assertEqual(x[S.TRIM], 'Mine')
+
+
+class AddACarTab(unittest.TestCase):
+    """Reading the tab as people type it: small slips are read as they were meant, the rest is told."""
+    NAMES = ('Brand', 'Model', 'Year', 'Trim', 'Body style', 'CR reliability (0-100)', 'Top pick', 'Notes')
+    CAR = ('Honda', 'Fit', 2016, 'LX', 'Hatchback')
+    READ = {'2': {'Brand': 'Honda', 'Model': 'Fit', 'Year': 2016, 'Trim': 'LX', 'Body style': 'Hatchback'}}
+
+    def read(self, *rows, **kw):
+        return A.read_tab(Sheet('Add a car', *rows), **kw)
+
+    def test_as_intended(self):
+        self.assertEqual(self.read(self.NAMES, self.CAR), (self.READ, []))
+        # empty rows are skipped, and a row keeps its number in the sheet
+        self.assertEqual(self.read(self.NAMES, (), (None, ' '), self.CAR), ({'4': self.READ['2']}, []))
+
+    def test_tab_name(self):
+        for name in ('Add a car', 'add a car ', 'Add car', 'Add cars', 'Add a new car', 'add-a-car-tab', 'Added cars'):
+            tabs = [Sheet('Comparison'), Sheet('Cards'), Sheet(name)]
+            self.assertIs(A.find_tab(tabs), tabs[2], name)
+        self.assertIsNone(A.find_tab([Sheet('Comparison'), Sheet('Cards'), Sheet('How to edit')]))
+        both = [Sheet('Add car'), Sheet('Add a car')]
+        self.assertIs(A.find_tab(both), both[1])
+
+    def test_names_in_one_cell(self):
+        # pasting 'Brand | Model | ...' fills the first cell only; the cars below are typed across as usual
+        self.assertEqual(self.read((' | '.join(self.NAMES), None, None), self.CAR), (self.READ, []))
+
+    def test_names_typed_differently(self):
+        self.assertEqual(self.read(('Make', 'model', 'YEAR', 'Trim', 'Body Style', 'CR reliability', 'Top picks', '# mine'),
+                                   self.CAR + (63, 'yes', 'my own note'))[0]['2'],
+                         dict(self.READ['2'], **{'CR reliability (0-100)': 63, 'Top pick': 'Yes'}))
+
+    def test_missing_names_are_told(self):
+        for rows in ([self.CAR], [self.CAR, self.CAR], [(None,), self.CAR], [('Car', 'Model', 'Year'), self.CAR]):
+            read, (note,) = self.read(*rows)
+            self.assertEqual(read, {})
+            self.assertIn('no car on this tab was read', note)
+            self.assertIn('Brand', note)
+
+    def test_tab_being_set_up_says_nothing(self):
+        for rows in ([], [(None, None)], [('Brand',)], [('Brand', 'Model', None)], [self.NAMES]):
+            self.assertEqual(self.read(*rows), ({}, []), rows)
+
+    def test_unused_column_is_told(self):
+        read, (note,) = self.read(self.NAMES[:5] + ('MPG', 'Priced miles'), self.CAR + (36, 95000), extra=['Priced miles'])
+        self.assertEqual(read['2']['Priced miles'], 95000)
+        self.assertIn('"MPG"', note)
+        self.assertEqual(self.read(self.NAMES[:5] + ('MPG',), self.CAR)[1], [])  # nothing typed in it yet
+
+    def test_typed_values(self):
+        for typed, want in (('hatchback', 'Hatchback'), ('4-door sedan', 'Sedan'), ('Sedan or hatchback', 'Sedan or hatchback'),
+                            ('suv', 'SUV'), ('Hatch', 'Hatchback'), ('Pickup', 'Pickup')):
+            self.assertEqual(A.body_style(typed), want)
+        for typed, want in (('yes', 'Yes'), (True, 'Yes'), ('x', 'Yes'), ('no', None), (False, None)):
+            self.assertEqual(self.read(self.NAMES, self.CAR + (None, typed))[0]['2']['Top pick'], want)
+        self.assertEqual(self.read(self.NAMES, ('VW',) + self.CAR[1:])[0]['2']['Brand'], 'Volkswagen')
+
+
+class ImportTheSheet(unittest.TestCase):
+    """tools/import_sheet.py on a copy of the current data, with a stand-in for the downloaded sheet."""
+
+    def gaps(self, *tabs):
+        """The missing-data lines after an update from a sheet that holds today's cars plus these tabs."""
+        rows, cards = json.load(open(S.ROWS)), [c for c in S.load_cards() if not c.get('added')]
+        width = range(len(rows['1']))
+        comparison = Sheet('Comparison', *(rows.get(str(n), [None for _ in width]) for n in range(1, max(map(int, rows)) + 1)))
+        sheet = Sheet('Cards', [h for h, _ in S.CARD_COLUMNS], *([', '.join(map(str, c[k])) if k == 'csYears' else c[k] for _, k in S.CARD_COLUMNS] for c in cards))
+        book = types.SimpleNamespace(load_workbook=lambda *a, **kw: types.SimpleNamespace(worksheets=[comparison, sheet, *tabs]))
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copytree('data', os.path.join(d, 'data')); shutil.copytree('site', os.path.join(d, 'site'))
+            os.chdir(d)
+            try:
+                with mock.patch.dict(sys.modules, openpyxl=book), mock.patch.object(import_sheet, 'fetch', side_effect=AssertionError('no photo changed')), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    import_sheet.main('sheet.xlsx')
+                return json.load(open('data/added-rows.json')), [g for g in json.load(open('data/gaps.json')) if 'Add a car' in (g.get('tab') or g['car'])]
+            finally:
+                os.chdir(ROOT)
+
+    def test_no_car_is_skipped_silently(self):
+        car = ['Acme', 'Runabout', 2016, 'LX', 'Hatchback']  # made up, so it is never on the site or looked up
+        self.assertEqual(self.gaps(), ({}, []))
+        read, (told,) = self.gaps(Sheet('Add a car', A.KEYS, car))
+        self.assertEqual(list(read), ['2'])
+        self.assertEqual((told['tab'], told['row'], told['car']), ('Add a car', 2, '2016 Acme Runabout'))
+        self.assertIn('waiting to be looked up', told['what'])
+        read, (told,) = self.gaps(Sheet('Add a car', car))
+        self.assertEqual((read, told['car']), ({}, 'Add a car tab'))
+        self.assertIn('row 1 must hold the column names', told['what'])
 
 
 class RealData(unittest.TestCase):

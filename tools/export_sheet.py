@@ -33,13 +33,15 @@ HELP = [
     "  The link slugs build the links to KBB, Consumer Reports, RepairPal, IIHS, NHTSA, CarGurus and Carsurvey: copy them from a similar card.",
     "",
     "Add a car tab: the easy way to add a car. Type one row per model year: Brand, Model, Year, Trim and Body style.",
+    "  Row 1 holds the column names, one per cell. Keep them as they are.",
     "  That is all it needs. Specs, safety ratings, the KBB price, insurance and a photo are looked up for you, and the site works out",
     "  the costs, levels and links itself. The car shows on the site once it has been looked up (usually within a day), not right away.",
     "  Until then it is listed under 'Missing data on the site' as waiting.",
     "  Fill the Consumer Reports scores and a one-line Summary when you have them: they are yours to give, not looked up.",
     "  Top pick: type Yes to give the car a gold star. Notes: anything worth knowing that no other column says.",
-    "  To correct a looked-up value, add a column here named exactly like the Comparison column (such as Combined MPG) and type the value:",
-    "  what you type here always wins. A row for the same car on the Comparison tab wins over this tab.",
+    "  To correct a looked-up value, add a column here named like the Comparison column (such as Combined MPG) and type the value:",
+    "  what you type here always wins. A row for the same car and trim on the Comparison tab wins over this tab.",
+    "  Anything on this tab that can't be read is listed under 'Missing data on the site', with the reason.",
 ]
 ADD_COLUMNS = A.KEYS + ['CR reliability (0-100)', 'CR owner satisfaction (0-100)', 'Summary', 'Top pick', 'Notes']
 
@@ -80,10 +82,10 @@ def main(out):
         wc.append(r)
     head_style(wc)
     wa = wb.create_sheet(A.TAB)
-    wa.append(ADD_COLUMNS)
-    for n in sorted(A.load(A.ROWS, {}), key=int):
-        t = A.load(A.ROWS, {})[n]
-        wa.append([t.get(k) for k in ADD_COLUMNS])
+    added = A.load(A.ROWS, {})
+    names = ADD_COLUMNS + sorted({k for t in added.values() for k in t} - set(ADD_COLUMNS))  # with the corrections people typed
+    wa.append(names)
+    for n in sorted(added, key=int): wa.append([added[n].get(k) for k in names])
     head_style(wa)
     wh = wb.create_sheet('How to edit')
     for line in HELP: wh.append([line])
