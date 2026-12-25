@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks a repository's GitHub Actions workflows for four problems that kept coming back (2026-12-25):
+"""Checks a repository's GitHub Actions workflows for five problems that kept coming back (2026-12-25):
 
   runner    a job runs on GitHub's machines, not on the owner's own runners
   every-run a job does something expensive on every run (makes or wipes a simulator, downloads a platform,
@@ -7,6 +7,7 @@
   repeat    the same tests run again for the same change: on main after the pull request or train tested it,
             for every push while an older run still goes, or on a Mac for a pull request that is still a draft
   unrelated tests run whatever the change touched (no paths filter)
+  storage   a job stores files (upload-artifact) without saying for how long: GitHub keeps them 90 days and bills them
 
     python3 check_workflows.py [--public] [--known FILE] [--write-known] [REPOSITORY]
 
@@ -20,8 +21,10 @@ import os
 import re
 import sys
 
-RULES = ("runner", "every-run", "repeat", "unrelated")
+RULES = ("runner", "every-run", "repeat", "unrelated", "storage")
 GITHUB_MACHINES = re.compile(r"\b(ubuntu|macos|windows)-[\w.-]+")
+UPLOAD = re.compile(r"^\s*(-\s+)?['\"]?uses['\"]?\s*:\s*['\"]?actions/upload-artifact@")
+RETENTION = re.compile(r"^\s*['\"]?retention-days['\"]?\s*:\s*['\"]?([1-9]|\$\{\{)")
 MAC = re.compile(r"\b(minilla|megalon|fast-mac|xcode|macos)\b", re.I)
 EVERY_RUN = [
     (re.compile(r"simctl\s+(create|erase)\b"), "makes or wipes a simulator"),
@@ -53,6 +56,25 @@ def block(lines, key, depth):
 def keys(lines, depth):
     return [m.group(1) for line in lines if indent(line) == depth
             for m in [re.match(r"\s*['\"]?([\w.-]+)['\"]?\s*:", line)] if m]
+
+
+def stored_without_limit(body):
+    """How many upload-artifact steps of a job have no retention-days."""
+    n = 0
+    for i, line in enumerate(body):
+        if not UPLOAD.match(line):
+            continue
+        # The step: from its "- " line to the next line that is not further in than that dash.
+        start = i
+        while start > 0 and not (re.match(r"\s*-\s", body[start]) and (start == i or indent(body[start]) < indent(line))):
+            start -= 1
+        step = [body[start]]
+        for more in body[start + 1:]:
+            if more.strip() and not more.lstrip().startswith("#") and indent(more) <= indent(body[start]):
+                break
+            step.append(more)
+        n += not any(RETENTION.match(l) for l in step)
+    return n
 
 
 def check(name, text, public=False):
@@ -105,6 +127,9 @@ def check(name, text, public=False):
         for pattern, what in EVERY_RUN:
             if pattern.search(job):
                 add("every-run", n, what + " on every run")
+        stored = stored_without_limit(body)
+        if stored:
+            add("storage", n, "%d upload-artifact step(s) without retention-days: GitHub keeps the files 90 days and bills them" % stored)
         if ("pull_request" in events or "pull_request_target" in events) and MAC.search(runs) and "draft" not in job and "draft" not in top:
             add("repeat", n, "builds on a Mac for a pull request that is still a draft")
     return found
