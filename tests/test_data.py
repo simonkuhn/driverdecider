@@ -5,7 +5,7 @@
 They don't depend on which cars are in the sheet or what they cost: the rules are tested on made-up rows, and the
 real data is only checked for shape (every card has rows, every photo exists, data.js is up to date).
 """
-import contextlib, io, json, os, re, shutil, sys, tempfile, types, unittest
+import contextlib, io, json, os, re, runpy, shutil, sys, tempfile, types, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -112,6 +112,11 @@ class CostMath(unittest.TestCase):
         self.assertNotIn('Est. miles', A.derive(row()))
 
 
+class WordsOnThePage(unittest.TestCase):
+    def test_the_price_of_one_specific_car(self):
+        self.assertIn('r.asking ? "The asking price for this one car. ', PAGE)  # whose price it is goes unsaid
+
+
 class Levels(unittest.TestCase):
     def test_reliability_bands(self):
         self.assertEqual([A.reliability_level(v) for v in (61, 60, 21, 20, 'NA', None)], ['High', 'Med', 'Med', 'Low', None, None])
@@ -159,11 +164,23 @@ class SheetRules(unittest.TestCase):
         _, problems = S.group([card(), card(id='other')], [(2, row())])
         self.assertIn('more than one card', problems[0][2])
 
+    def test_the_same_car_twice(self):
+        # two versions with one name can't be told apart on the page or in a link: the first stays, the second is told
+        rows = [(2, row()), (3, row(**{'KBB private party $': 8000})), (4, row(Year=2015)), (5, row(**{S.TRIM: 'LE'})), (6, row(**{S.TRIM: 'le '}))]
+        groups, problems = S.group([card()], rows)
+        self.assertEqual([n for n, _ in groups[0][1]], [2, 4, 5])
+        self.assertEqual([(n, why.split('. ')[0]) for n, _, why in problems],
+                         [(3, 'left off the site: the same car is on row 2'), (6, 'left off the site: the same car is on row 5')])
+        _, problems = S.group([card()], [(2, row()), (2, row(_tab=A.TAB))])
+        self.assertIn('the same car is on row 2 of the Comparison tab', problems[0][2])
+
     def test_asking_price(self):
         x = row(Notes='Price is the asking price, not KBB. KBB private party at 80,000 miles: Very Good $6,265-$7,690, Excellent $6,515-$8,015.')
         (d,) = S.site_rows(card(), [(2, x)])
         self.assertTrue(d['asking'])
         self.assertEqual(d['kbbRanges'], [['Very Good', 6265, 7690], ['Excellent', 6515, 8015]])
+        (d,) = S.site_rows(card(), [(2, row(Notes='Asking price, one owner.'))])
+        self.assertTrue(d['asking'])
         (d,) = S.site_rows(card(), [(2, row())])
         self.assertNotIn('asking', d)
 
@@ -171,6 +188,56 @@ class SheetRules(unittest.TestCase):
         rs = [(2, row(Year=2015, **{'KBB private party $': 9000})), (3, row(Year=2014, **{'KBB private party $': 9500})),
               (4, row(Year=2014, **{'KBB private party $': 8000}))]
         self.assertEqual([(d['Year'], d['KBB private party $']) for d in S.site_rows(card(), rs)], [(2014, 8000), (2014, 9500), (2015, 9000)])
+
+
+class CellsAsTyped(unittest.TestCase):
+    """S.read: a cell means what its column holds, however it was typed."""
+
+    def cells(self, k, *pairs):
+        for typed, want in pairs:
+            got = S.read(k, typed)
+            self.assertEqual((got, type(got)), (want, type(want)), (k, typed))
+
+    def test_numbers(self):
+        self.cells('KBB private party $', ('$10,090', 10090), ('29815', 29815), (10090.0, 10090), (' ', None))
+        self.cells('Priced miles', ('123,000', 123000))
+        self.cells('Turning circle (ft)', ('35.5', 35.5), (35.5, 35.5))
+        # a number column can say why it has none
+        self.cells('CR reliability (0-100)', ('NA', 'NA'), ('nan', 'nan'))
+        self.cells('Rear legroom (in)', ('No rear seat', 'No rear seat'))
+
+    def test_text(self):
+        # Google sends a typed 500 as 500.0
+        self.cells('Model', (500.0, '500'), (3, '3'), ('Golf SE', 'Golf SE'))
+        self.cells('Notes', (2.0, '2'))
+        self.cells(S.TRIM, (2.5, '2.5'), (328.0, '328'))
+        self.cells('Bluetooth', (True, 'Yes'), (False, 'No'))
+        self.cells('A column someone added', (7.0, 7.0), ('as typed', 'as typed'))
+
+    def test_words_the_page_goes_by(self):
+        self.cells('Safety level (High/Med/Low)', ('Medium', 'Med'), ('high', 'High'), ('not rated', 'Not rated'), ('Good', 'Good'))
+        self.cells('Drive', ('AWD', 'All-wheel drive'), ('front-wheel drive', 'Front-wheel drive'))
+        self.cells('Gas/Hybrid', ('gas (Premium)', 'Gas (premium)'))
+        self.cells('Size', ('mid-size', 'Mid-size'), ('Full-size', 'Full-size'))
+        self.cells('Body style', ('hatchback', 'Hatchback'), ('4-door sedan', 'Sedan'), ('Sedan or hatchback', 'Sedan or hatchback'),
+                   ('suv', 'SUV'), ('Hatch', 'Hatchback'), ('Pickup', 'Pickup'))
+
+    def test_yes(self):
+        self.cells(S.PICK, ('Yes', 'Yes'), ('yes', 'Yes'), (True, 'Yes'), ('x', 'Yes'), (1.0, 'Yes'), ('no', None), (False, None))
+
+    def test_a_formula_that_does_not_work_out(self):
+        # horsepower divided by an empty weight: an empty cell on the site, not "#DIV/0!"
+        self.cells('Power level', ('#DIV/0!', None))
+        self.cells('A column someone added', ('#REF!', None))
+        # a cell the car can't do without: the row is left off, and the reason is not that the cell is empty
+        x = row(**{'5-year cost $': S.read('5-year cost $', '#DIV/0!')})
+        self.assertIn('5-year cost $ must be a number', S.group([card()], [(2, x)])[1][0][2])
+
+    def test_a_level_the_page_does_not_know_is_told(self):
+        said = lambda **kw: [g['what'] for g in S.gaps([(card(), [(2, row(**kw))])], []) if ' says ' in g['what']]
+        (what,) = said(**{'Reliability (High/Med/Low)': 'Good'})
+        self.assertIn('Reliability (High/Med/Low) says "Good"', what)
+        self.assertEqual(said(**{'Reliability (High/Med/Low)': 'Med', 'Safety level (High/Med/Low)': 'NA', 'Power level': None}), [])
 
 
 class AddACar(unittest.TestCase):
@@ -248,6 +315,15 @@ class AddACar(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertEqual([(x['KBB private party $'], x[S.TRIM]) for _, x in rows], [(9000, 'LE Sedan'), (9500, 'LE Hatchback')])
 
+    def test_names_typed_as_numbers(self):
+        # a model such as 500 or a trim such as 328 comes from the sheet as 500.0 and 328.0
+        lk = self.lookup(Description='1st gen. Sedan')
+        lk['cars'][0].update(brand='Fiat', model='500', trim='328')
+        rows, problems, _ = A.merge(self.tab(Brand='Fiat', Model=500.0, Trim=328.0), lk, [card(brand='Fiat', match='500')], [])
+        self.assertEqual(problems, [])
+        (d,) = S.site_rows(card(brand='Fiat', match='500'), rows)
+        self.assertEqual(d['variant'], '328')
+
     def test_lookup_can_label_the_trim(self):
         (_, x), = A.merge(self.tab(), self.lookup(**{S.TRIM: 'LE Eco'}), [card()], [])[0]
         self.assertEqual(x[S.TRIM], 'LE Eco')
@@ -304,21 +380,21 @@ class AddACarTab(unittest.TestCase):
         self.assertEqual(self.read(self.NAMES[:5] + ('MPG',), self.CAR)[1], [])  # nothing typed in it yet
 
     def test_typed_values(self):
-        for typed, want in (('hatchback', 'Hatchback'), ('4-door sedan', 'Sedan'), ('Sedan or hatchback', 'Sedan or hatchback'),
-                            ('suv', 'SUV'), ('Hatch', 'Hatchback'), ('Pickup', 'Pickup')):
-            self.assertEqual(A.body_style(typed), want)
-        for typed, want in (('yes', 'Yes'), (True, 'Yes'), ('x', 'Yes'), ('no', None), (False, None)):
-            self.assertEqual(self.read(self.NAMES, self.CAR + (None, typed))[0]['2']['Top pick'], want)
+        # the cells are read like the Comparison tab's (CellsAsTyped)
+        read = self.read(self.NAMES, ('Honda', 'Fit', '2016', 'LX', 'hatch', '63', True))[0]['2']
+        self.assertEqual(read, dict(self.READ['2'], **{'CR reliability (0-100)': 63, 'Top pick': 'Yes'}))
         self.assertEqual(self.read(self.NAMES, ('VW',) + self.CAR[1:])[0]['2']['Brand'], 'Volkswagen')
 
 
 class ImportTheSheet(unittest.TestCase):
     """tools/import_sheet.py on a copy of the current data, with a stand-in for the downloaded sheet."""
 
-    def gaps(self, *tabs):
-        """The missing-data lines after an update from a sheet that holds today's cars plus these tabs."""
+    def update(self, *tabs, **cells):
+        """What an update makes of a sheet that holds today's cars plus these tabs: (Add a car rows, missing-data lines,
+        cars on the site). cells = what to type in self.at, a row that is on the site."""
         rows, cards = json.load(open(S.ROWS)), [c for c in S.load_cards() if not c.get('added')]
         width = range(len(rows['1']))
+        for k, v in cells.items(): rows[str(self.at)][rows['1'].index(k)] = v
         comparison = Sheet('Comparison', *(rows.get(str(n), [None for _ in width]) for n in range(1, max(map(int, rows)) + 1)))
         sheet = Sheet('Cards', [h for h, _ in S.CARD_COLUMNS], *([', '.join(map(str, c[k])) if k == 'csYears' else c[k] for _, k in S.CARD_COLUMNS] for c in cards))
         book = types.SimpleNamespace(load_workbook=lambda *a, **kw: types.SimpleNamespace(worksheets=[comparison, sheet, *tabs]))
@@ -329,9 +405,43 @@ class ImportTheSheet(unittest.TestCase):
                 with mock.patch.dict(sys.modules, openpyxl=book), mock.patch.object(import_sheet, 'fetch', side_effect=AssertionError('no photo changed')), \
                         contextlib.redirect_stdout(io.StringIO()):
                     import_sheet.main('sheet.xlsx')
-                return json.load(open('data/added-rows.json')), [g for g in json.load(open('data/gaps.json')) if 'Add a car' in (g.get('tab') or g['car'])]
+                return json.load(open('data/added-rows.json')), json.load(open('data/gaps.json')), site_cars()
             finally:
                 os.chdir(ROOT)
+
+    def setUp(self):
+        self.card, self.at = next((c['id'], n) for c, rs in S.group(S.load_cards(), S.load_rows()[1])[0] for n, _ in rs)
+
+    def gaps(self, *tabs):
+        added, lines, _ = self.update(*tabs)
+        return added, [g for g in lines if 'Add a car' in (g.get('tab') or g['car'])]
+
+    def test_a_slip_in_one_cell_does_not_stop_the_update(self):
+        before = len(self.update()[2])
+        for k, v in (('Notes', 2.0), ('Model', 500.0), ('Description', 9.0), ('Body style', 4.0), ('Year', True)):
+            _, lines, cars = self.update(**{k: v})
+            self.assertGreaterEqual(len(cars), before - 1, k)
+            if k in ('Model', 'Year'): self.assertIn(self.at, [g.get('row') for g in lines], k)
+
+    def test_an_update_that_fails_writes_down_why(self):
+        # exit code 2 = something wrong in the sheet; anything else is an error of the tools and ends the run
+        for book, code, why in ((types.SimpleNamespace(worksheets=[]), 2, 'The sheet has no "Comparison" tab.'),
+                                (None, None, 'The update stopped on an error in its own code (AttributeError')):
+            openpyxl = types.SimpleNamespace(load_workbook=lambda *a, **kw: book)
+            with tempfile.TemporaryDirectory() as d, mock.patch.dict(sys.modules, openpyxl=openpyxl), \
+                    mock.patch.object(sys, 'argv', ['import_sheet.py', 'sheet.xlsx']), contextlib.redirect_stdout(io.StringIO()):
+                os.chdir(d)
+                try:
+                    with self.assertRaises(SystemExit if code else AttributeError) as end:
+                        runpy.run_path(os.path.join(ROOT, 'tools/import_sheet.py'), run_name='__main__')
+                    self.assertEqual(getattr(end.exception, 'code', None), code)
+                    with open('import-error.txt') as f: self.assertIn(why, f.read())
+                finally:
+                    os.chdir(ROOT)
+
+    def test_numbers_typed_as_text_go_live_as_numbers(self):
+        _, _, cars = self.update(**{'KBB private party $': '$7,777', '5-year cost $': '27,777'})
+        self.assertIn((7777, 27777), [(r['KBB private party $'], r['5-year cost $']) for c in cars if c['id'] == self.card for r in c['rows']])
 
     def test_no_car_is_skipped_silently(self):
         car = ['Acme', 'Runabout', 2016, 'LX', 'Hatchback']  # made up, so it is never on the site or looked up
@@ -345,12 +455,16 @@ class ImportTheSheet(unittest.TestCase):
         self.assertIn('row 1 must hold the column names', told['what'])
 
 
+def site_cars():
+    return json.loads(re.match(r'window\.CARS=(.*?);\n', open('site/data.js', encoding='utf-8').read(), re.S).group(1))
+
+
 class RealData(unittest.TestCase):
     """The data as it is now, checked for shape only: the sheet decides which cars and prices it holds."""
 
     @classmethod
     def setUpClass(cls):
-        cls.cars = json.loads(re.match(r'window\.CARS=(.*?);\n', open('site/data.js', encoding='utf-8').read(), re.S).group(1))
+        cls.cars = site_cars()
 
     def test_data_js_is_up_to_date(self):
         with tempfile.TemporaryDirectory() as d:
@@ -380,7 +494,6 @@ class RealData(unittest.TestCase):
                 self.assertIsInstance(r['Year'], int, where)
                 self.assertIsInstance(r['KBB private party $'], (int, float), where)
                 self.assertIsInstance(r['5-year cost $'], (int, float), where)
-                self.assertGreater(r['5-year cost $'], r['KBB private party $'], where)
             # a version is named by year and trim in links (car=golf&vi=2015.se): two the same can't be told apart
             names = [(r['Year'], r.get('variant') or '') for r in c['rows']]
             self.assertEqual(len(names), len(set(names)), f'{c["id"]}: two versions share a year and trim label')

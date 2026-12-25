@@ -11,7 +11,8 @@
   have), or CarGurus sending it back to itself without end (what it does with a car id it doesn't know). A site that
   blocks scripts (403, 429, a "verification" page, no answer) is counted as "could not check", never as broken.
 - With --issue, keeps the "Broken links on the site" issue up to date: opens it (assigned to the repository owner)
-  when a link is broken, comments only when a link newly breaks, and closes it when all are fixed.
+  when a link is broken, comments only when a link newly breaks, and closes it when all are fixed. A run for some
+  sites only leaves what the issue says about the others.
 - data/known-link-problems.json lists links to leave out ([{"url": ..., "why": ...}]), for a link the check gets wrong.
 """
 import collections, concurrent.futures as cf, html, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
@@ -33,29 +34,32 @@ PAUSE = 1.5  # seconds between two requests to the same site
 GIVE_UP = 4  # a site that turns away this many links in a row is not asked about the rest
 
 
-def links():
-    out = subprocess.run(['node', os.path.join(ROOT, 'tools/site_links.js')], capture_output=True, text=True, check=True).stdout
-    return [json.loads(l) for l in out.splitlines() if l.strip()]
+def links(data='site/data.js'):
+    p = subprocess.run(['node', os.path.join(ROOT, 'tools/site_links.js'), os.path.join(ROOT, data)], capture_output=True, text=True)
+    if p.returncode: sys.exit(f'tools/site_links.js could not list the links (exit code {p.returncode}):\n{p.stderr}')
+    return [json.loads(l) for l in p.stdout.splitlines() if l.strip()]
 
 
 def get(url, tries=2):
-    """(status, final url, start of the page) for a browser-like GET that follows redirects; status 0 = no answer.
-    curl rather than urllib: some sites (KBB) turn away Python's own HTTP client but not curl."""
+    """(status, final url, start of the page) for a browser-like GET that follows redirects. Status 0 = no answer: the
+    text is then curl's reason. curl rather than urllib: some sites (KBB) turn away Python's own HTTP client but not curl."""
     for n in range(tries):
-        p = subprocess.run(['curl', '-sL', '--compressed', '--max-time', '25', '-A', UA, '-H', 'Accept-Language: en-US,en;q=0.9',
+        p = subprocess.run(['curl', '-sSL', '--compressed', '--max-time', '25', '-A', UA, '-H', 'Accept-Language: en-US,en;q=0.9',
                             '--max-redirs', '8', '-w', '\n%{http_code} %{url_effective}', url], capture_output=True)
         text, _, tail = p.stdout.decode('utf-8', 'replace').rpartition('\n')
         status, _, final = tail.partition(' ')
         status = int(status) if status.isdigit() else 0
+        if not status: text = p.stderr.decode('utf-8', 'replace').strip() or f'curl exit code {p.returncode}'
         if status == 200 or status in (404, 410) or n == tries - 1: return status, final or url, text[:20000]
         time.sleep(5)
 
 
 def nhtsa_models(year, make, cache={}):
-    """Every model name api.nhtsa.gov knows for a year and make (upper case), or None if the API did not answer."""
+    """(every model name api.nhtsa.gov knows for a year and make, in capitals; what went wrong). It takes three lists, and no
+    single one is complete (the 2014 X1 is only in the ratings), so a name is known to be wrong only when all three answered."""
     key = (year, make)
     if key not in cache:
-        names, ok = set(), False
+        names, wrong = set(), ''
         m = urllib.parse.quote(make)
         for path, field in [(f'SafetyRatings/modelyear/{year}/make/{m}', 'Model')] + \
                 [(f'products/vehicle/models?modelYear={year}&make={m}&issueType={t}', 'model') for t in 'rc']:
@@ -63,19 +67,18 @@ def nhtsa_models(year, make, cache={}):
                 with urllib.request.urlopen(urllib.request.Request('https://api.nhtsa.gov/' + path,
                                             headers={'User-Agent': 'driverdecider-link-check'}), timeout=40) as r:
                     d = json.load(r)
-                ok = True
                 names |= {str(x.get(field, '')).upper() for x in d.get('Results') or d.get('results') or []}
-            except Exception:
-                pass
+            except Exception as e:
+                wrong = f'api.nhtsa.gov/{path.split("/")[0]}: {e}'
             time.sleep(0.5)
-        cache[key] = names - {''} if ok else None
+        cache[key] = names - {''}, wrong
     return cache[key]
 
 
 def check_nhtsa(l):
-    names = nhtsa_models(l['year'], l['make'].upper())
-    if names is None: return 'unchecked', 'api.nhtsa.gov did not answer'
+    names, wrong = nhtsa_models(l['year'], l['make'].upper())
     if l['nhtsa'].upper() in names: return 'ok', ''
+    if wrong: return 'unchecked', f'NHTSA did not answer in full ({wrong})'
     near = sorted(n for n in names if n.split(' ')[0].split('/')[0] == l['nhtsa'].upper().split(' ')[0].split('/')[0]) \
         or sorted(n for n in names if l['nhtsa'].upper()[:2] in n)
     hint = f'; NHTSA\'s {l["year"]} names that look close: {", ".join(near[:6])}' if near else ''
@@ -93,7 +96,7 @@ def check_web(l):
     # CarGurus sends a car id it knows on once (adding makeModelTrimPaths), and one it doesn't back to itself, forever
     if l['site'] == 'cargurus' and 300 <= status < 400 and same_page(l['url'], final):
         return 'broken', 'CarGurus does not know this car id (it keeps sending the link back to itself)'
-    if status != 200: return 'unchecked', f'no clear answer ({status or "no connection"})'
+    if status != 200: return 'unchecked', f'no clear answer ({status or text or "no connection"})'
     low = text.lower()
     if 'verification required' in low or 'captcha' in low[:5000] or 'access denied' in low[:3000]:
         return 'unchecked', 'the site asked for a human check'
@@ -154,7 +157,8 @@ def call(method, path, body=None):
         return json.loads(t) if t else None
 
 
-def report(results):
+def report(results, others=()):
+    """others = the sites this run was not asked about."""
     found = findings(results)
     unchecked = collections.Counter(r['site'] for r in results if r['state'] == 'unchecked')
     total = collections.Counter(r['site'] for r in results)
@@ -164,10 +168,11 @@ def report(results):
     if issue and MARK in (issue.get('body') or ''):
         try: old = json.loads(issue['body'].split(MARK, 1)[1].split(' -->', 1)[0])
         except ValueError: pass
-    # a link reported before that could not be checked this time stays on the list: it is not known to be fixed
+    # a link reported before that was not checked this time stays on the list: it is not known to be fixed
     state = {r['url']: r['state'] for r in results}
     for k, v in old.items():
-        if k not in found and (state.get(k) == 'unchecked' or (k.startswith('site:') and unchecked[k[5:]] * 2 >= total[k[5:]] > 0)):
+        if k not in found and (state.get(k) == 'unchecked' or (k.startswith('site:') and unchecked[k[5:]] * 2 >= total[k[5:]] > 0)
+                               or any(k == 'site:' + s or f', {SITES[s][0]} link (' in v for s in others)):
             found[k] = v
     if not found:
         if issue:
@@ -212,7 +217,7 @@ def main():
     print(f'{sum(r["state"] == "ok" for r in results)} of {len(results)} links work')
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f: f.write(summary(results))
-    if '--issue' in sys.argv: report(results)
+    if '--issue' in sys.argv: report(results, [s for s in SITES if only and s not in only])
 
 
 if __name__ == '__main__':

@@ -68,7 +68,7 @@ def main(out):
     extra = S.extras(head)
     ws.append(S.COLUMNS + [S.TRIM] + extra)
     for n, x in rows:
-        ws.append([S.clean(x.get(k)) for k in S.COLUMNS] + [trims.get(n)] + [S.clean(x.get(k)) for k in extra])
+        ws.append([S.clean(x.get(k)) for k in S.COLUMNS] + [trims.get(n, x.get(S.TRIM))] + [S.clean(x.get(k)) for k in extra])
     head_style(ws)
     wc = wb.create_sheet('Cards')
     wc.append([h.rstrip('*') for h, _ in S.CARD_COLUMNS])
