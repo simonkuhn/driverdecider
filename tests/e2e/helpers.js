@@ -13,9 +13,10 @@ function watchErrors(page) {
   return errors;
 }
 
-// Serve the made-up cars in tests/fixtures/data.js instead of the sheet's.
-async function useFixture(page) {
-  await page.route("**/data.js", (route) => route.fulfill({ contentType: "text/javascript", body: FIXTURE }));
+// Serve the made-up cars in tests/fixtures/data.js instead of the sheet's. `change` is a line of script that edits
+// them first, such as emptying a cell.
+async function useFixture(page, change = "") {
+  await page.route("**/data.js", (route) => route.fulfill({ contentType: "text/javascript", body: FIXTURE + change }));
   await page.route("**/img/**", (route) => route.fulfill({ status: 404, body: "" }));
 }
 

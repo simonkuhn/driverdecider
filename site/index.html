@@ -849,7 +849,8 @@ const levelsLine = (rows, k) => { const v = [...new Set(rows.map((r) => r[k]).fi
 function card(it, mode) {
   const c = it.c, rows = it.rows, key = it.key;
   const prices = rows.map((r) => r["KBB private party $"]);
-  const mpg = range(rows.map((r) => r["Combined MPG"]), String);
+  // years with an empty MPG cell are left out (an empty cell would count as 0); with none left, the card shows a dash
+  const mpgs = rows.map((r) => r["Combined MPG"]).filter((v) => v != null && v !== "" && !isNaN(v)), mpg = mpgs.length ? range(mpgs, String) : "";
   const pick = c.rows.some((r) => r["Top pick"] === "Yes");
   const safety = levelsLine(rows, "Safety level (High/Med/Low)"), rel = levelsLine(rows, "Reliability (High/Med/Low)"), power = levelsLine(rows, "Power level");
   const nV = rows.length, years = yearsOf(rows);
@@ -866,7 +867,7 @@ function card(it, mode) {
         <span class="gen">${esc(years)}</span>
         ${summary ? `<span class="tag">${esc(summary)}</span>` : ""}
         <span class="billing">${[["MPG", mpg], ["Safety", safety], ["Reliability", rel], ...(power ? [["Power", power]] : [])].map(([k, v]) =>
-          `<span class="st"><small>${k}</small><b>${esc(lvl(v)).replace(/\//g, "/<wbr>")}</b></span>`).join("")}</span>
+          `<span class="st"><small>${k}</small><b>${esc(lvl(v) || "—").replace(/\//g, "/<wbr>")}</b></span>`).join("")}</span>
       </span>
     </button>
     ${pick ? '<span class="pickstar" title="Top Pick" role="img" aria-label="Top Pick">★</span>' : ""}
@@ -1182,7 +1183,7 @@ const ROW_FIELDS = (c, r) => {
       `<span class="cost2">${r._withIns != null ? money(r._withIns) : "No quote yet"}<span class="src">with insurance</span></span>` + costBreak(r), costTip(r)],
     ["Insurance", typeof r["Annual insurance $"] === "number" ? money(r["Annual insurance $"]) + ' a year <span class="src">Geico</span>' : "No quote yet", INS_TIP],
     ["Est. miles", num(r["Est. miles"]) + (r._kbbMiles ? ' <span class="src">KBB typical</span>' : ""), milesTip(r)],
-    ["MPG", `${r["Combined MPG"]} combined · ${money(r["Annual fuel $"])} a year`],
+    ["MPG", [r["Combined MPG"] != null ? esc(r["Combined MPG"]) + " combined" : "", r["Annual fuel $"] != null ? money(r["Annual fuel $"]) + " a year" : ""].filter(Boolean).join(" · ") || "—"],
     ["Safety level", badge(r["Safety level (High/Med/Low)"], LEVEL[r["Safety level (High/Med/Low)"]]), TIPS.safety],
     ["NHTSA", r["NHTSA stars"] ? a(L.nhtsa(c, y), badge(r["NHTSA stars"], nhtsaCls(r["NHTSA stars"]))) : "—", TIPS.nhtsa],
     ["IIHS", r["IIHS award"] ? a(L.iihs(c, y, r), badge(r["IIHS award"], iihsCls(r["IIHS award"]))) : "—", TIPS.iihs],
