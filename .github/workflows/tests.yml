@@ -1,7 +1,7 @@
-# Runs the site's tests on every pull request and push to main. Merge a pull request only when both jobs pass.
+# Runs the site's tests on every pull request and push to main. Merge a pull request only when every job passes.
 # - data: the build rules and the 5-year cost math (tests/test_data.py, Python only)
-# - site: the page in a browser at iPhone 13 mini and desktop sizes (tests/e2e, Playwright): the main views,
-#   My Picks and Banished, shared links and the cost breakdown
+# - site: the page in a browser (tests/e2e, Playwright): the main views, My Picks and Banished, shared links and the
+#   cost breakdown. In Chromium at iPhone 13 mini and desktop sizes, in WebKit (Safari's engine) at iPhone 13 mini size
 # The tests don't depend on which cars the Google Sheet holds or what they cost, so a sheet edit doesn't break them.
 name: Tests
 
@@ -30,6 +30,15 @@ jobs:
       - run: python3 -W ignore::ResourceWarning -m unittest discover -s tests -v
 
   site:
+    name: site (${{ matrix.browser }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            projects: --project=iphone --project=desktop
+          - browser: webkit
+            projects: --project=iphone-webkit
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -42,11 +51,11 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test ${{ matrix.projects }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: test-results
+          name: test-results-${{ matrix.browser }}
           path: test-results/
           retention-days: 7

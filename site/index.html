@@ -951,6 +951,10 @@ function items() {
   });
 }
 function render() {
+  // The sections are built anew each time, so the page is kept where it was scrolled to, and the compare table where it
+  // was moved to sideways. Safari's engine needs that for the page: it first lays the new cards out without their text
+  // (it sizes them in a second pass), so the page is short for a moment and used to move by up to several screens.
+  const again = !!$("sections").firstChild, top = scrollY, side = document.querySelector(".cmpwrap")?.scrollLeft;
   setFold();
   queueMicrotask(writeUrl);
   renderChips();
@@ -975,6 +979,9 @@ function render() {
   $("empty").firstChild.textContent = anyFilter() || !gone.length ? "No cars match these filters. " : "Every car is in Banished. Expand Banished below to bring one back.";
   $("clear2").hidden = !anyFilter() && gone.length > 0;
   $("count").innerHTML = shown + " of " + (all.length - gone.length) + (ui.view === "year" ? " model years" : " cars") + (anyFilter() ? ' · <button type="button" class="clear" data-clear>Clear filters</button>' : "");
+  if (!again) return; // the first time, the browser puts a reloaded page back where it was
+  const table = document.querySelector(".cmpwrap"); if (table && side) table.scrollLeft = side;
+  if (scrollY !== top) scrollTo(0, top);
 }
 function renderJump(list) {
   const nav = $("jump");

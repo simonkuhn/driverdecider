@@ -126,17 +126,19 @@ and Carsurvey.
   `site/data.js` is what `tools/build_data.py` makes from `data/`.
 - **data** also runs `tests/test_links.py`: the rules of the link check (above) against made-up answers, and that
   every kind of outside link the page makes is one the check covers. It does not go on the network.
-- **site** (`tests/e2e`, Playwright in Chromium at iPhone 13 mini and desktop sizes): the page as the deploy builds it
-  from `web/page.html`. Cards, By year, filters and sorting; opening a car, Back and links to a car; My Picks,
-  Banished, year cards and Undo; shared links (the banner, a visitor's own picks left alone until Save as mine,
-  tracking tags and mistyped links); the 5-year cost breakdown with and without insurance.
+- **site** (`tests/e2e`, Playwright): the page as the deploy builds it from `web/page.html`, in Chromium at iPhone 13
+  mini and desktop sizes, and in WebKit at iPhone 13 mini size. WebKit is Safari's engine; this is a test build of it,
+  close to Safari on an iPhone but not the same. Cards, By year, filters and sorting; opening a car, Back and links to a
+  car; My Picks, Banished, year cards and Undo; the page staying where it was scrolled to when the list changes; shared
+  links (the banner, a visitor's own picks left alone until Save as mine, tracking tags and mistyped links); the 5-year
+  cost breakdown with and without insurance.
 
 The tests don't depend on which cars the sheet holds or what they cost: number checks use the made-up cars in
 `tests/fixtures/data.js`. Run them locally with:
 
 ```
 python3 -m unittest discover -s tests      # data
-npm ci && npx playwright install chromium   # once
+npm ci && npx playwright install chromium webkit  # once
 npx playwright test                         # site (serves a built copy with tests/serve.py; the checkout is not changed)
 ```
 
