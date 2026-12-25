@@ -7,6 +7,7 @@ from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import ping_check  # noqa: E402
 import report_gaps as R  # noqa: E402
 
 
@@ -31,8 +32,8 @@ class WhatCountsAsNew(unittest.TestCase):
         e = mock.patch.dict(os.environ, {'GITHUB_REPOSITORY': 'owner/repo'})
         e.start(); self.addCleanup(e.stop)
 
-    def report(self, *gaps, err=''):
-        """Run the report on these lines, and return the comments it posted."""
+    def report(self, *gaps, err='', ping=''):
+        """Run the report on these lines, and return the comments it posted. ping: what tools/ping_check.py warns about."""
         self.comments.clear()
         with tempfile.TemporaryDirectory() as d:
             os.mkdir(os.path.join(d, 'data'))
@@ -40,7 +41,8 @@ class WhatCountsAsNew(unittest.TestCase):
             with open(os.path.join(d, 'import-error.txt'), 'w') as f: f.write(err)
             os.chdir(d)
             try:
-                with mock.patch.object(sys, 'argv', ['report_gaps.py', 'import-error.txt']): R.main()
+                with mock.patch.object(sys, 'argv', ['report_gaps.py', 'import-error.txt']), \
+                        mock.patch.object(ping_check, 'warning', return_value=ping): R.main()
             finally:
                 os.chdir(ROOT)
         return list(self.comments)
@@ -82,6 +84,25 @@ class WhatCountsAsNew(unittest.TestCase):
         self.assertIn('The sheet has no "Cards" tab.', self.issue['body'])
         self.assertEqual(self.report(err='The sheet has no "Cards" tab.'), [])
         self.assertEqual(self.report(err='Another reason.'), ['The latest change to the sheet is not on the site: Another reason.'])
+
+    def test_a_sheet_that_stopped_pinging(self):
+        self.assertEqual(self.report(ping='No pings.'), [])  # the new issue itself sends the email
+        self.assertIn('> No pings.', self.issue['body'])
+        self.assertNotIn('These cells are empty', self.issue['body'])
+        self.assertEqual(self.report(ping='No pings.'), [])
+        self.assertEqual(self.report(), ['Nothing is missing any more. The sheet pings the site again, so edits go live within minutes.'])
+        self.assertIsNone(self.issue)
+
+    def test_pings_that_stop_while_a_cell_is_empty(self):
+        gap = empty(12, '2014 BMW X1', 'Summary')
+        self.report(gap)
+        self.assertIn('within a few minutes', self.issue['body'])
+        self.assertEqual(self.report(gap, ping='No pings.'), ['No pings.'])  # and not the old gap again
+        self.assertIn('with its daily check', self.issue['body'])
+        self.assertEqual(self.report(gap, ping='No pings.'), [])
+        self.assertEqual(self.report(gap), [])
+        self.assertNotIn('No pings.', self.issue['body'])
+        self.assertEqual(self.report(), ['Nothing is missing any more.'])
 
 
 if __name__ == '__main__':
