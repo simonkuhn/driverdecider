@@ -1,20 +1,17 @@
-"""Checks that the site notices when the Google Sheet stops announcing its edits (tools/ping_check.py), and what the
-"Missing data on the site" issue says about it (tools/report_gaps.py). Run from the repository root:
+"""Checks that the site notices when the Google Sheet stops announcing its edits (tools/ping_check.py). How the
+missing-data issue tells it is in test_report_gaps.py. Run from the repository root:
 
     python3 -m unittest discover -s tests -v
 
-GitHub, the time and the downloaded sheet are stand-ins: nothing goes on the network.
+The time and the downloaded sheet are stand-ins.
 """
-import contextlib, io, json, os, sys, tempfile, types, unittest, zipfile
+import contextlib, io, os, sys, tempfile, types, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import ping_check as P  # noqa: E402
-import report_gaps as R  # noqa: E402
-
-GAP = {'car': '2014 Toyota Corolla', 'row': 7, 'what': 'empty: Combined MPG'}
 
 
 class Formula:
@@ -161,61 +158,6 @@ class WasItAnnounced(unittest.TestCase):
     def test_the_date_is_the_owners(self):
         """An evening in California is the next day in GitHub's time."""
         self.assertIn('On December 28', self.runs(('2026-12-29T03:00:00Z', 'b', None), (self.TUE, 'b', None))[-1])
-
-
-class GitHub:
-    """The repository's issues, as far as tools/report_gaps.py uses them. mails: what GitHub emails, new issues and comments."""
-    def __init__(self):
-        self.issue, self.mails = None, []
-
-    def call(self, method, path, body=None):
-        if method == 'GET': return [self.issue] if self.issue else []
-        if path == '/issues': self.issue = {'number': 1, 'title': body['title'], 'body': body['body']}
-        if method == 'POST': self.mails.append(body['body'])
-        elif body.get('state') == 'closed': self.issue = None
-        else: self.issue.update(body)
-
-
-class ToldOnTheIssue(unittest.TestCase):
-    def setUp(self):
-        self.github = GitHub()
-
-    def report(self, warning, *gaps):
-        """The emails one run sends."""
-        self.github.mails = []
-        with project():
-            json.dump(gaps, open('data/gaps.json', 'w'))
-            with mock.patch.object(P, 'warning', return_value=warning), mock.patch.object(R, 'call', self.github.call), \
-                    mock.patch.object(sys, 'argv', ['report_gaps.py', 'import-error.txt']), mock.patch.dict(os.environ, GITHUB_REPOSITORY='owner/repo'):
-                R.main()
-        return self.github.mails
-
-    def test_pings_arrive_and_nothing_is_missing(self):
-        self.assertEqual((self.report(''), self.github.issue), ([], None))
-
-    def test_told_once(self):
-        mail, = self.report('No pings.')
-        self.assertIn('> No pings.', mail)
-        self.assertNotIn('These cells are empty', mail)
-        self.assertEqual(self.report('No pings.'), [])
-        self.assertEqual(self.report(''), ['Nothing is missing any more. The sheet pings the site again, so edits go live within minutes.'])
-        self.assertIsNone(self.github.issue)
-
-    def test_next_to_missing_data(self):
-        mail, = self.report('', GAP)
-        self.assertIn('within a few minutes', mail)
-        self.assertEqual(self.report('No pings.', GAP), ['No pings.'])  # not the old gap again
-        self.assertIn('> No pings.', self.github.issue['body'])
-        self.assertIn('with its daily check', self.github.issue['body'])
-        self.assertEqual(self.report('No pings.', GAP), [])
-        self.assertEqual(self.report('', GAP), [])
-        self.assertNotIn('No pings.', self.github.issue['body'])
-        self.assertEqual(self.report(''), ['Nothing is missing any more.'])
-
-    def test_an_issue_from_before_this_check(self):
-        self.github.issue = {'number': 1, 'title': R.TITLE, 'body': f'Text\n{R.MARK}{json.dumps({"keys": [R.line(GAP)], "err": ""})} -->\n'}
-        self.assertEqual(self.report('', GAP), [])
-        self.assertEqual(self.report('No pings.', GAP), ['No pings.'])
 
 
 if __name__ == '__main__':

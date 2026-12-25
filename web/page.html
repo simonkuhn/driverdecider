@@ -647,7 +647,8 @@ const ownQs = (() => { try {
   const l = JSON.parse(localStorage.getItem(KEY + ".qs") || "[]"), one = localStorage.getItem(KEY + ".q");
   return [...(Array.isArray(l) ? l : []), ...(one == null ? [] : [one])];
 } catch { return []; } })();
-const FROM_URL = coreQ(Q) !== "" && !ownQs.includes(coreQ(Q));
+// What is folded open (the filters, a cost breakdown) says nothing about the view: a link with only that opens the visitor's own.
+const FROM_URL = QKEYS.some((k) => k !== UIQ.fold && k !== UIQ.costOpen && Q.has(k)) && !ownQs.includes(coreQ(Q));
 const DEF_HL = ["impreza4", "impreza5", "corolla10", "corolla11"];
 const listQ = (k, d) => (Q.has(k) ? Q.get(k).split(",").filter(Boolean) : d);
 if (FROM_URL) { saved = { hl: listQ("h", DEF_HL), ban: listQ("x", []) }; fresh = false; }
@@ -732,7 +733,7 @@ if (FROM_URL) {
   for (const k of Object.keys(ui)) delete ui[k];
   Object.assign(ui, UI_DEF);
   for (const [k, q] of Object.entries(UIQ)) if (Q.has(q)) ui[k] = ["same", "costOpen", "fold"].includes(k) ? Q.get(q) === "1" : Q.get(q);
-}
+} else if (Q.get(UIQ.costOpen) === "1") ui.costOpen = true; // a car's address copied with its cost breakdown open
 // A value the page doesn't know (a mistyped link, or a saved choice whose option has since been renamed) falls back to the default
 {
   const opts = (id) => [...$(id).options].map((o) => o.value);
@@ -1225,7 +1226,7 @@ const milesTip = (r) => r.asking ? `This car's odometer: about ${num(r["Est. mil
   : r._kbbMiles ? "The mileage Kelley Blue Book treats as typical for this car today, and the mileage the price above is for. " +
     "KBB does not print this number: it is the mileage at which KBB gives this same price."
   : `Estimated at 12,000 miles a year since the start of ${r.Year}: about ${num(r["Est. miles"])} miles today. The price is not adjusted to this figure: Kelley Blue Book uses its own typical mileage for the year.`;
-const priceTip = (r) => r.asking ? "The seller's asking price for this one car. The Kelley Blue Book ranges under it are for this car's mileage."
+const priceTip = (r) => r.asking ? "The asking price for this one car. The Kelley Blue Book ranges under it are for this car's mileage."
   : `Kelley Blue Book (KBB) private-party value for a car in Very Good condition in San Francisco${r["Priced trim"] ? ". The version priced is the " + r["Priced trim"] : ""}. ` +
     (r._kbbMiles ? `KBB prices it at the mileage it treats as typical for this car, about ${num(r["Est. miles"])} miles (shown as Est. miles)` : `KBB prices it at the mileage it treats as typical for a ${r.Year}`) +
     ": a car with fewer miles is worth more, and one with more is worth less.";
@@ -1255,7 +1256,12 @@ function openDetail(key, vi) {
   // a card for one year acts on that year (Add 2015 to My Picks, Banish 2015); a model's card acts on the model
   const byYear = dlg.open && !yr ? dlg.dataset.scope === "year" : !!yr || ui.view === "year";
   if (vi == null && yr) vi = Math.max(0, rows.findIndex((r) => String(r.Year) === yr && matched.has(r)), rows.findIndex((r) => String(r.Year) === yr));
-  if (vi == null) vi = curVar[id] ?? Math.max(0, rows.findIndex((r) => matched.has(r)));
+  if (vi == null) {
+    // start on a version the card shows, the last one read if it is still there: not one the filters hide, nor a year that
+    // was banished on its own or has its own card in My Picks
+    const here = (items().find((x) => x.key === id) || c).rows, on = isBan(id) ? here : here.filter((r) => matched.has(r));
+    vi = rows.indexOf(on.includes(rows[curVar[id]]) ? rows[curVar[id]] : here.find((r) => matched.has(r)) || here[0]);
+  }
   curVar[id] = vi;
   const r = rows[vi];
   const varies = (k) => new Set(rows.map((x) => JSON.stringify(x[k] ?? null))).size > 1;

@@ -7,7 +7,7 @@ sheet.xlsx is the Google Sheet downloaded as Excel (the workflow fetches it from
 
 What it does:
 1. Checks the sheet. If something structural is wrong (a tab or column missing, far fewer rows than before) it
-   stops with exit code 2 and changes nothing, so the site stays as it is.
+   stops with exit code 2 and changes nothing, so the site stays as it is. The reason goes in import-error.txt.
 2. Writes data/sheet-rows.json, data/cards.json and data/added-rows.json (the optional "Add a car" tab: see
    added_cars.py; the cards its cars need come from data/added-cars.json and are added to cards.json).
 3. Downloads any photo whose link changed, resizes it into site/img, and removes photos no card uses any more.
@@ -187,11 +187,11 @@ def main(path):
         if len(rows) - 1 < max(10, before // 2):
             raise Stop(f'The Comparison tab has {len(rows) - 1} rows, the site has {before}. That looks like a mistake, so nothing was changed.')
     old = {c['id']: c for c in S.load_cards()} if os.path.exists(S.CARDS) else {}
-    head = rows['1']
-    trial, probs = S.group(cards, [(int(k), dict(zip(head, v))) for k, v in rows.items() if k != '1'])
+    comparison = [(int(k), S.read_row(rows['1'], v)) for k, v in rows.items() if k != '1']
+    trial, probs = S.group(cards, comparison)
     if len(trial) == 0: raise Stop('No row of the Comparison tab matches a card, so nothing was changed.')
     # cards for added cars come from data/added-cars.json; they get their photos like the Cards tab's
-    _, _, extra = A.merge(added, A.load(A.LOOKUPS, {}), cards, [(int(k), dict(zip(head, v))) for k, v in rows.items() if k != '1'])
+    _, _, extra = A.merge(added, A.load(A.LOOKUPS, {}), cards, comparison)
     cards += [A.card_entry(c) for c in extra if c['id'] not in {x['id'] for x in cards}]
     photos(cards, old)
     json.dump(rows, open(S.ROWS, 'w'), indent=0, ensure_ascii=False)
@@ -223,3 +223,6 @@ if __name__ == '__main__':
         print('NOT UPDATED:', e)
         open('import-error.txt', 'w').write(str(e))
         sys.exit(2)
+    except Exception as e:  # something these tools don't expect: the run fails, and the issue says the change is not on the site
+        open('import-error.txt', 'w').write(f'The update stopped on an error in its own code ({type(e).__name__}: {e}).')
+        raise

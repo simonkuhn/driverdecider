@@ -117,6 +117,22 @@ test("tracking tags in a link are ignored", async ({ page }) => {
   expect(await saved(page)).toBeNull();
 });
 
+test("a link that only says what is folded open is not a shared view", async ({ page }) => {
+  // what a phone's address says after Show filters, and any address while a cost breakdown is open
+  await open(page);
+  const [id] = await keys(page, "rest");
+  await page.locator(`.card[data-id="${id}"] [data-hl]`).click();
+  for (const q of ["?fl=0", "?fl=1", "?b=1"]) {
+    await open(page, q);
+    await expect(page.locator("#shared"), q).toBeHidden();
+    expect(await keys(page, "hl"), q).toContain(id);
+  }
+  // a car sent with its breakdown open still opens that way
+  await open(page, `?b=1&car=${id}`);
+  await expect(page.locator("#shared")).toBeHidden();
+  await expect(page.locator("#detail .costbody")).toBeVisible();
+});
+
 test("a mistyped link falls back to the defaults", async ({ page }) => {
   await open(page, "?s=bogus&p=123&v=sideways&t=Spaceship&h=nosuchcar");
   await expect(page.locator("#shared")).toBeVisible();

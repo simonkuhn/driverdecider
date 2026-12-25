@@ -6,7 +6,7 @@ Used by build_data.py (writes site/data.js) and import_sheet.py (reads the Googl
 - data/cards.json: one entry per card on the site (a car generation), from the Cards tab, plus the photo
   files the build made for it.
 """
-import json, re
+import json, math, re
 
 ROWS = 'data/sheet-rows.json'
 CARDS = 'data/cards.json'
@@ -24,6 +24,19 @@ TRIM = "Site trim label"
 
 
 PICK = "Top pick"
+
+# What the cells hold. A number column may also say in words why it has none ("NA", "No rear seat").
+NUMBERS = {"Year", "Est. miles", "KBB private party $", "5-year cost $", "Combined MPG", "Annual fuel $", "CR reliability (0-100)",
+    "CR owner satisfaction (0-100)", "Annual repair cost $", "Annual maintenance $", "Annual insurance $", "Cargo (cu ft)",
+    "Rear legroom (in)", "Turning circle (ft)", "Number for sale (Autotrader)", "Horsepower", "Curb weight (lb)", "HP per 1,000 lb",
+    "Priced miles"}
+YES_NO = {PICK, "CR best used pick"}
+# Cells with a fixed set of words: the page's filters, colors and sort orders go by these spellings.
+LEVELS = {"Reliability (High/Med/Low)": ["High", "Med", "Low"], "Safety level (High/Med/Low)": ["High", "Med", "Low", "Not rated"],
+    "Power level": ["High", "Med", "Low"]}
+WORDS = {**LEVELS, "Size": ["Subcompact", "Compact", "Mid-size"], "Drive": ["Front-wheel drive", "All-wheel drive", "Rear-wheel drive"],
+    "Gas/Hybrid": ["Gas (regular)", "Gas (premium)", "Hybrid (regular)", "Hybrid (premium)"]}
+SAME = {"medium": "med", "midsize": "mid-size", "fwd": "front-wheel drive", "awd": "all-wheel drive", "rwd": "rear-wheel drive"}
 
 
 def header(head):
@@ -72,7 +85,7 @@ WATCHED = ["KBB private party $", "Annual repair cost $", "Annual insurance $", 
     "CR owner satisfaction (0-100)", "NHTSA stars", "IIHS award", "Combined MPG", "Number for sale (Autotrader)",
     "Horsepower", "Curb weight (lb)", "Reliability (High/Med/Low)", "Safety level (High/Med/Low)", "Summary",
     "Engine", "Transmission", "Drive"]
-# Also reported when blank, except on a row priced at a seller's asking price (its Notes say "asking price"):
+# Also reported when blank, except on a row priced at an asking price (its Notes say "asking price"):
 # what KBB's price is for. Without "Priced miles" the page silently falls back to 12,000 miles a year.
 WATCHED_KBB = ["Priced trim", "Priced miles"]
 
@@ -86,8 +99,9 @@ def num(v):
     if isinstance(v, (int, float)): return v
     if isinstance(v, str):
         s = v.strip().replace('$', '').replace(',', '')
-        try: return float(s)
+        try: n = float(s)
         except ValueError: return None
+        return n if math.isfinite(n) else None
     return None
 
 
@@ -97,10 +111,46 @@ def clean(v):
     return v
 
 
+def low(v):
+    """A cell's text to compare by: small letters, single spaces, and 500 for the 500.0 Google sends for a typed 500."""
+    v = clean(v)
+    return '' if v is None else re.sub(r'\s+', ' ', str(v).lower())
+
+
+def body_style(v):
+    """A typed body style as the site spells it: 'hatchback', '4-door sedan' and 'SUV' are 'Hatchback', 'Sedan' and 'SUV'."""
+    has = [name for word, name in (('sedan', 'Sedan'), ('hatch', 'Hatchback'), ('convertible', 'Convertible'), ('suv', 'SUV'),
+                                   ('wagon', 'Wagon')) if word in low(v)]
+    return 'Sedan or hatchback' if has == ['Sedan', 'Hatchback'] else has[0] if len(has) == 1 else v
+
+
+def read(k, v):
+    """The cell of column k as the site uses it, however it was typed: the price "$10,090" is the number 10090, the model
+    500 is the text "500", the level "Medium" is "Med", and a ticked checkbox is "Yes"."""
+    if blank(v): return None
+    # a formula that can't be worked out, such as one that divides by an empty weight, counts as empty
+    if k not in NEEDED and isinstance(v, str) and re.fullmatch(r'#(DIV/0!|N/A|VALUE!|REF!|NAME\?|NUM!|NULL!|ERROR!)', v.strip()): return None
+    if k in NUMBERS: return v if num(v) is None else clean(num(v))
+    if k not in S_KNOWN: return v
+    v = ('Yes' if v else 'No') if isinstance(v, bool) else str(clean(v))
+    if k in YES_NO: return 'Yes' if low(v) in ('yes', 'y', 'true', 'x', '1') else None
+    if k == 'Body style': return body_style(v)
+    return next((w for w in WORDS.get(k, []) if low(w) == SAME.get(low(v), low(v))), v)
+
+
+def read_row(head, cells):
+    return {k: read(k, v) for k, v in zip(head, cells)}
+
+
 def load_rows(path=ROWS):
     r = json.load(open(path))
     head = header(r['1'])
-    return head, [(int(k), dict(zip(head, r[k]))) for k in sorted(r, key=int) if k != '1']
+    return head, [(int(k), read_row(head, r[k])) for k in sorted(r, key=int) if k != '1']
+
+
+def asking(x):
+    """A specific car: its price is an asking price and its Est. miles the odometer (its Notes say so)."""
+    return 'asking price' in low(x.get('Notes'))
 
 
 def load_cards(path=CARDS):
@@ -134,6 +184,11 @@ def variant(card, x, bodies):
     return t
 
 
+def version_id(card, x, bodies):
+    """Year and version name, as the page puts them in links (car=golf&vi=2015.se)."""
+    return int(num(x['Year'])), re.sub(r'[^a-z0-9]+', '-', variant(card, x, bodies).lower()).strip('-')
+
+
 def group(cards, rows):
     """Put each row on its card. Returns (groups, problems): groups = [(card, [(rownum, row)])];
     problems = [(rownum, row, reason)] for rows left off the site."""
@@ -154,6 +209,15 @@ def group(cards, rows):
         if len(hit) > 1:
             problems.append((n, x, 'left off the site: more than one card matches it (' + ', '.join(g[0]['id'] for g in hit) + ')')); continue
         hit[0][1].append((n, x))
+    # two versions with one name could not be told apart, in a link or on the page: the first one stays
+    for c, rs in groups:
+        bodies, first = {x.get('Body style') for _, x in rs}, {}
+        for n, x in list(rs):
+            n1, x1 = first.setdefault(version_id(c, x, bodies), (n, x))
+            if x1 is x: continue
+            rs.remove((n, x))
+            problems.append((n, x, f'left off the site: the same car is on row {n1}' + ('' if where(x) == where(x1) else ' of the Comparison tab') +
+                f'. Delete one of the two rows, or give one its own name in the "{TRIM}" column'))
     return [(c, rs) for c, rs in groups if rs], problems
 
 
@@ -165,13 +229,11 @@ def site_rows(card, rs, extra=()):
         d = {k: clean(x.get(k)) for k in list(COLUMNS) + list(extra)}
         d['Year'] = int(num(x['Year']))
         d['variant'] = variant(card, x, bodies)
-        notes = x.get('Notes') or ''
-        # a specific car: the price is its asking price and Est. miles its odometer (Notes say so)
-        if 'asking price' in notes:
+        if asking(x):
             d['asking'] = True
             # KBB ranges written in Notes as 'Very Good $6,265-$7,690, Excellent $6,515-$8,015'
             d['kbbRanges'] = [[c, int(lo.replace(',', '')), int(hi.replace(',', ''))] for c, lo, hi in
-                re.findall(r'(Excellent|Very Good|Good|Fair) \$([\d,]+)-\$([\d,]+)', notes)]
+                re.findall(r'(Excellent|Very Good|Good|Fair) \$([\d,]+)-\$([\d,]+)', x['Notes'])]
         items.append(d)
     return items
 
@@ -243,9 +305,12 @@ def gaps(groups, problems):
             out.append(dict(card=card['id'], car=card['brand'] + ' ' + card['title'] + ', ' + card['gen'], what=msg))
         for n, x in rs:
             miss = [k for k in WATCHED if blank(x.get(k))]
-            if 'asking price' not in str(x.get('Notes') or ''):
+            if not asking(x):
                 miss += [k for k in WATCHED_KBB if k in have and blank(x.get(k))]
             if miss: out.append(dict(row=n, car=label(x), what='empty: ' + ', '.join(miss), cells=miss, **where(x)))
+            for k, words in LEVELS.items():
+                if low(x.get(k)) not in ('', 'na', 'n/a', *map(low, words)):
+                    out.append(dict(row=n, car=label(x), what=f'{k} says "{x[k]}", which the site can\'t sort or filter by: use {", ".join(words)}', **where(x)))
             wrong = gen_mismatch(card, x)
             if wrong: out.append(dict(row=n, car=label(x), what=wrong, **where(x)))
     return out + cost_drift(groups)

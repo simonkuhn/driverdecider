@@ -3,7 +3,7 @@ the answers of the sites are made up, so these test the rules, not whether today
 
     python3 -m unittest discover -s tests -v
 """
-import json, os, re, sys, unittest
+import io, json, os, re, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,7 +33,18 @@ class LinksComeFromThePage(unittest.TestCase):
         cls.links = C.links()
 
     def test_every_kind_of_link_on_a_car_page_is_listed(self):
-        self.assertEqual({l['site'] for l in self.links}, set(C.SITES))
+        # a made-up car with every link slug filled: today's cards may leave some out
+        car = dict(id='card1', title='Model', brand='Make', make='make', model='model', kbbModel='model', iihs='make/model', nhtsa='MODEL',
+                   crModel='model', cg='d1', cs=['make/model', [2014]], rows=[{'Year': 2014}, {'Year': 2015}])
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, 'data.js'), 'w') as f: f.write('window.CARS=' + json.dumps([car]))
+            self.assertEqual({l['site'] for l in C.links(f.name)}, set(C.SITES))
+
+    def test_a_failure_to_list_the_links_says_why(self):
+        with self.assertRaises(SystemExit) as stop: C.links('no-such-file.js')
+        self.assertIn('no such file', str(stop.exception))
+
+    def test_links_are_complete_addresses_and_listed_once(self):
         for l in self.links:
             # Carsurvey is the one site without https
             self.assertRegex(l['url'], r'^http://www\.carsurvey\.org/' if l['site'] == 'carsurvey' else r'^https://[a-z.]+/')
@@ -90,14 +101,33 @@ class WhenALinkCountsAsBroken(unittest.TestCase):
 
     def test_nhtsa_model_must_be_one_nhtsa_lists_for_the_year(self):
         names = {'X1 SDRIVE28I', 'X1 XDRIVE28I', 'X1 XDRIVE35I', '328I'}
-        with mock.patch.object(C, 'nhtsa_models', lambda year, make: names):
+        with mock.patch.object(C, 'nhtsa_models', lambda year, make: (names, '')):
             self.assertEqual(C.check_nhtsa(link('nhtsa', nhtsa='X1 xDrive35i', make='bmw'))[0], 'ok')
             state, why = C.check_nhtsa(link('nhtsa', nhtsa='X1', make='bmw'))
             self.assertEqual(state, 'broken')
             self.assertIn('X1 XDRIVE35I', why)   # the names that look close are offered
             self.assertNotIn('328I', why)
-        with mock.patch.object(C, 'nhtsa_models', lambda year, make: None):
-            self.assertEqual(C.check_nhtsa(link('nhtsa', nhtsa='X1', make='bmw'))[0], 'unchecked')
+
+    def test_nhtsa_answering_in_part_never_makes_a_link_broken(self):
+        # the ratings list times out, the two recall lists answer: the 2014 X1 is only in the ratings list
+        def answer(request, timeout):
+            if 'SafetyRatings' in request.full_url: raise OSError('timed out')
+            return io.BytesIO(b'{"results": [{"model": "328I"}]}')
+        with mock.patch.object(C.urllib.request, 'urlopen', answer), mock.patch.object(C.time, 'sleep'):
+            names = C.nhtsa_models(2014, 'BMW', {})
+        self.assertEqual(names, ({'328I'}, 'api.nhtsa.gov/SafetyRatings: timed out'))
+        with mock.patch.object(C, 'nhtsa_models', lambda year, make: names):
+            self.assertEqual(C.check_nhtsa(link('nhtsa', nhtsa='328i', make='bmw'))[0], 'ok')
+            state, why = C.check_nhtsa(link('nhtsa', nhtsa='X1 xDrive35i', make='bmw'))
+        self.assertEqual(state, 'unchecked')
+        self.assertIn('timed out', why)
+
+    def test_no_answer_says_why(self):
+        curl = subprocess.CompletedProcess([], 6, b'\n000 https://example.com/', b'curl: (6) Could not resolve host: example.com\n')
+        with mock.patch.object(C.subprocess, 'run', return_value=curl), mock.patch.object(C.time, 'sleep'):
+            state, why = C.check_web(link('iihs'))
+        self.assertEqual(state, 'unchecked')
+        self.assertIn('Could not resolve host', why)
 
     def test_a_site_that_keeps_refusing_is_not_asked_about_the_rest(self):
         asked = []
@@ -158,6 +188,15 @@ class TheIssue(unittest.TestCase):
         self.assertIsNotNone(self.issue)
         self.assertIn('Kelley Blue Book', self.issue['body'])
         self.report(result('kbb', 'ok'))
+        self.assertIsNone(self.issue)
+
+    def test_a_run_for_some_sites_leaves_the_others_as_they_were(self):
+        self.report(result('kbb', 'broken'), result('cr', 'broken'))
+        C.report([result('cr', 'ok')], [s for s in C.SITES if s != 'cr'])
+        self.assertIsNotNone(self.issue)
+        self.assertIn('Kelley Blue Book', self.issue['body'])
+        self.assertNotIn('Consumer Reports', self.issue['body'])
+        C.report([result('kbb', 'ok')], [s for s in C.SITES if s != 'kbb'])
         self.assertIsNone(self.issue)
 
     def test_most_of_a_site_failing_at_once_is_one_line_not_one_per_link(self):

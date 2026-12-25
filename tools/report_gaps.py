@@ -3,10 +3,10 @@
     GITHUB_TOKEN=... GITHUB_REPOSITORY=owner/repo python3 tools/report_gaps.py [import-error.txt]
 
 - Opens the issue (assigned to the repository owner) when something is missing, and closes it when nothing is.
-- Adds a comment, which GitHub emails about, only when new gaps appear, the sheet could not be used or its pings
-  stopped (ping_check.py); otherwise it only updates the issue text, so a sheet that stays the same sends nothing.
+- Adds a comment, which GitHub emails about, only when new gaps appear, the sheet could not be used or its pings stopped
+  (ping_check.py); otherwise it only updates the issue text, so a sheet that stays the same, or is only sorted, sends nothing.
 """
-import json, os, sys, urllib.request
+import collections, json, os, re, sys, urllib.request
 sys.path.insert(0, os.path.dirname(__file__))
 import ping_check
 
@@ -29,6 +29,24 @@ def line(g):
     return f'- **{g["car"]}**{where}: {g["what"]}'
 
 
+def newly(lines, before):
+    """The lines that say something the lines before didn't; of a car's empty cells, only the ones that are new. Row numbers
+    don't count: they change when the sheet is sorted or a row is added."""
+    def parts(line):
+        head, empty, cells = line.partition(': empty: ')
+        return head + empty, [(re.sub(r'\brow \d+|\bof \d+ rows', '', head), c) for c in cells.split(', ')]
+    had = collections.Counter(p for l in before for p in parts(l)[1])
+    out = []
+    for l in lines:
+        head, now = parts(l)
+        new = []
+        for p in now:
+            if had[p]: had[p] -= 1
+            else: new.append(p[1])
+        if new: out.append(head + ', '.join(new))
+    return out
+
+
 def main():
     err = ''
     if len(sys.argv) > 1 and os.path.exists(sys.argv[1]): err = open(sys.argv[1]).read().strip()
@@ -49,13 +67,13 @@ def main():
         return
     body = ''
     if err:
-        body += f'> [!WARNING]\n> **The latest change to the sheet is not on the site.** {err}\n> The site keeps its last good version until the sheet is fixed.\n\n'
+        body += f'> [!WARNING]\n> **The latest change to the sheet is not on the site.** {err}\n> The site keeps its last good version until this is fixed.\n\n'
     if slow: body += f'> [!WARNING]\n> {slow}\n\n'
     if keys:
         body += 'These cells are empty in the Google Sheet, or these rows and cards could not go on the site. Fill them in the sheet; ' \
                 f'the site picks them up {"with its daily check" if slow else "within a few minutes"}.\n\n' + '\n'.join(keys) + '\n'
     body += f'\n{MARK}{json.dumps({"keys": keys, "err": err, "slow": bool(slow)})} -->\n'
-    new = [k for k in keys if k not in old['keys']]
+    new = newly(keys, old['keys'])
     if not issue:
         owner = os.environ['GITHUB_REPOSITORY'].split('/')[0]
         call('POST', '/issues', {'title': TITLE, 'body': body, 'assignees': [owner]})

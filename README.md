@@ -5,7 +5,7 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 
 - One card per car generation, or one per model year with the By model / By year switch. Top Picks carry a gold star.
 - Tap a card for every version (year and trim) with price, 5-year cost, insurance, MPG, safety and reliability ratings,
-  and links to KBB, NHTSA, IIHS, Consumer Reports, RepairPal and an Autotrader search for that model and year.
+  and links to KBB, NHTSA, IIHS, Consumer Reports, RepairPal, Carsurvey and a CarGurus search for that model and year.
 - Dropdowns for shape, drivetrain, fuel type, safety level, reliability, sort and a price cap.
 - Add a car to My Picks (bookmark) to keep it at the top and compare your picks in a table, or banish it to get it out
   of the list. Both are kept in the browser's local storage (`driverdecider.v1`). A first visit starts with the
@@ -60,8 +60,11 @@ The car data lives in a Google Sheet, and anyone who can edit the sheet can chan
   or an image URL). The workflow copies and resizes it into `site/img`. Blank keeps the current photo; a new card
   without one gets a plain gray picture.
 - Safety checks: if a tab or a known column is missing, or the Comparison tab has under half the rows the site has,
-  nothing changes and the issue says why. A single row without a price, year or matching card is left off the site
-  and listed in the issue, and the rest still goes live.
+  nothing changes and the issue says why. A single row without a price, year or matching card, or for a car and version
+  that another row already has, is left off the site and listed in the issue, and the rest still goes live.
+- Cells are read as they were meant, however they were typed (`read` in `tools/sitedata.py`): the price `$10,090` typed as
+  text is a number, `Medium` is the level `Med`, a ticked checkbox under Top pick is `Yes`, and a formula that doesn't
+  work out (`#DIV/0!`) counts as an empty cell.
 - **Adding a car: the Add a car tab.** One row per model year with only Brand, Model, Year, Trim and Body style
   (plus, when known, the Consumer Reports scores, a Summary, Top pick and Notes), under those names in row 1, one name
   per cell. The rest is looked up later and kept in `data/added-cars.json`, which the sheet sync never overwrites;
@@ -148,10 +151,11 @@ and Carsurvey.
   `site/data.js` is what `tools/build_data.py` makes from `data/`.
 - **data** also runs `tests/test_links.py`: the rules of the link check (above) against made-up answers, and that
   every kind of outside link the page makes is one the check covers. It does not go on the network.
-- **data** also runs `tests/test_ping_check.py`: which changes in the sheet count as an edit, when an edit without a
-  ping is told, and that the missing-data issue tells it once.
+- **data** also runs `tests/test_report_gaps.py`: what counts as newly missing, and so sends an email.
+- **data** also runs `tests/test_ping_check.py`: which changes in the sheet count as an edit, and when an edit that came
+  without a ping is told.
 - **site** (`tests/e2e`, Playwright in Chromium at iPhone 13 mini and desktop sizes): the page as the deploy builds it
-  from `web/page.html`. Cards, By year, filters and sorting; opening a car, Back and links to a car; My Picks,
+  from `web/page.html`. Cards, By year, filters and sorting; opening a car, on which version, Back and links to a car; My Picks,
   Banished, year cards and Undo; shared links (the banner, a visitor's own picks left alone until Save as mine,
   tracking tags and mistyped links); the 5-year cost breakdown with and without insurance.
 
