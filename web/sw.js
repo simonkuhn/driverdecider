@@ -10,8 +10,10 @@ const FRESH = ["", "index.html", "data.js", "manifest.webmanifest"]; // network 
 const scopeUrl = new URL("./", self.registration.scope).href;
 const rel = (url) => (url.startsWith(scopeUrl) ? url.slice(scopeUrl.length).split(/[?#]/)[0] : null);
 
+// "no-cache" asks the site whether the browser's own copy of a file is still the newest and downloads it only if not, so
+// a first visit doesn't download every photo a second time
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE.map((p) => new Request(p, { cache: "reload" })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE.map((p) => new Request(p, { cache: "no-cache" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("dd-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

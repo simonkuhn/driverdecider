@@ -56,25 +56,51 @@ test("a letter beyond the basic ones brings in the extra font files, only then",
   await expect.poll(() => [...extra].sort()).toEqual(["instrument-sans-ext.woff2", "league-gothic-ext.woff2"]);
 });
 
+// The site at an address of its own, so that a test can see what is downloaded from it and can take it away: Playwright's
+// own offline switch also stops the offline worker from answering in WebKit.
+async function ownAddress(baseURL) {
+  const answers = [];
+  const server = http.createServer((req, res) => http.get(new URL(req.url, baseURL), { headers: req.headers }, (r) => {
+    answers.push({ file: req.url.slice(1), status: r.statusCode });
+    res.writeHead(r.statusCode, r.headers);
+    r.pipe(res);
+  }));
+  await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
+  const close = () => new Promise((closed) => { server.close(closed); server.closeAllConnections(); });
+  return { address: `http://127.0.0.1:${server.address().port}/`, answers, close };
+}
+
 test.describe("offline", () => {
   test.use({ serviceWorkers: "allow" });
+
   test("the fonts are saved for offline use, and the old Google Fonts copy is dropped", async ({ page, baseURL }) => {
-    // the site at an address of its own that can go away: Playwright's own offline switch also stops the offline worker
-    // from answering in WebKit
-    const site = http.createServer((req, res) => http.get(new URL(req.url, baseURL), (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }));
-    await new Promise((ready) => site.listen(0, "127.0.0.1", ready));
+    const site = await ownAddress(baseURL);
     try {
-      const address = `http://127.0.0.1:${site.address().port}/`;
       // what a browser that visited before this change still holds
       await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); window.caches?.open("dd-fonts"); } });
-      await page.goto(address);
+      await page.goto(site.address);
       await expect.poll(() => page.evaluate(async () => !!navigator.serviceWorker.controller && !(await caches.has("dd-fonts")))).toBe(true);
       expect(await page.evaluate(async (files) => (await Promise.all(files.map((f) => caches.match(f)))).map((r) => !!r?.ok), FONTS)).toEqual([true, true]);
-      site.closeAllConnections();
-      await new Promise((closed) => site.close(closed));
+      await site.close();
       await page.reload();
       await expect(page.locator("#sections .card").first()).toBeVisible();
       await expect.poll(() => loadedFonts(page)).toEqual(["Instrument Sans", "League Gothic"]);
-    } finally { site.closeAllConnections(); site.close(); }
+    } finally { await site.close(); }
+  });
+
+  test("a first visit downloads each photo once, and still saves them all for offline use", async ({ playwright, browserName, baseURL }, testInfo) => {
+    const site = await ownAddress(baseURL);
+    // a browser with a profile on disk: without one, WebKit keeps no downloads that the offline copy could reuse
+    const browser = await playwright[browserName].launchPersistentContext(testInfo.outputPath("profile"));
+    try {
+      const page = browser.pages()[0];
+      await page.goto(site.address);
+      await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+      const photos = await page.locator("#sections img.shot").evaluateAll((els) => els.map((i) => new URL(i.src).pathname.slice(1)));
+      expect(photos.length).toBeGreaterThan(5);
+      const downloads = site.answers.filter((a) => a.status === 200 && photos.includes(a.file)).map((a) => a.file);
+      expect(downloads.sort()).toEqual([...new Set(photos)].sort());
+      expect(await page.evaluate(async (files) => (await Promise.all(files.map((f) => caches.match(f)))).filter((r) => r?.ok).length, photos)).toBe(photos.length);
+    } finally { await browser.close(); await site.close(); }
   });
 });
