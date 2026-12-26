@@ -35,6 +35,7 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 | `site/manifest.webmanifest` | Lets the site be added to a Home Screen or Dock and open full screen like an app. |
 | `.github/workflows/pages.yml` | Publishes `site/` to GitHub Pages on every push to `main`. |
 | `tests/`, `.github/workflows/tests.yml` | The checks run on every pull request (see Tests below). |
+| `.github/pr-review/`, `.github/workflows/pr-review.yml` | The automatic code review of every pull request: Claude Haiku keeps one comment on it with the bugs it finds, and blocks nothing. `review.py` is a copy (its first lines say of what); `project.md` is what it is told about this site. |
 
 ## Updating the cars: the Google Sheet
 
