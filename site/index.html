@@ -637,9 +637,11 @@ const yearsOf = (rows) => { const y = [...new Set(rows.map((r) => r.Year))].sort
 
 // ---- saved choices (this browser only) ----
 const KEY = "driverdecider.v1";
+const stored = () => { try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); return s && Array.isArray(s.hl) && Array.isArray(s.ban) ? s : null; } catch { return null; } };
 // first visit starts with these in My Picks; after that, whatever this browser saved
-let saved = { hl: ["impreza4", "impreza5", "corolla10", "corolla11"], ban: [] }, fresh = true;
-try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && Array.isArray(s.hl) && Array.isArray(s.ban)) { saved = s; fresh = false; } } catch {}
+const DEF_HL = ["impreza4", "impreza5", "corolla10", "corolla11"];
+let saved = stored(), fresh = !saved;
+if (fresh) saved = { hl: [...DEF_HL], ban: [] };
 // a shared link carries the whole page in its address (?h=picks&x=banished&v=year...); it wins over this browser's saved state
 const Q = new URLSearchParams(location.search);
 const UIQ = { view: "v", sort: "s", max: "p", type: "t", drive: "d", fuel: "f", safe: "sf", rel: "r", cmp: "c", same: "o", costOpen: "b", fold: "fl" };
@@ -649,22 +651,21 @@ const QKEYS = [...Object.values(UIQ), "h", "x", "z"];
 const coreQ = (q) => { const c = new URLSearchParams(); for (const k of QKEYS) if (q.has(k)) c.set(k, q.get(k)); return c.toString(); };
 // The page keeps its own state in the address too. This browser remembers the addresses it wrote itself, so a reload,
 // a second tab, a bookmark or the address bar's suggestion of an older one opens this browser's own view, not a shared one.
-const ownQs = (() => { try {
+// They are read each time they are needed, because another open tab adds its own.
+const ownQs = () => { try {
   const l = JSON.parse(localStorage.getItem(KEY + ".qs") || "[]"), one = localStorage.getItem(KEY + ".q");
-  return [...(Array.isArray(l) ? l : []), ...(one == null ? [] : [one])];
-} catch { return []; } })();
+  return [...new Set([...(Array.isArray(l) ? l : []), ...(one == null ? [] : [one])])];
+} catch { return []; } };
 // What is folded open (the filters, a cost breakdown) says nothing about the view: a link with only that opens the visitor's own.
-const FROM_URL = QKEYS.some((k) => k !== UIQ.fold && k !== UIQ.costOpen && Q.has(k)) && !ownQs.includes(coreQ(Q));
-const DEF_HL = ["impreza4", "impreza5", "corolla10", "corolla11"];
+const FROM_URL = QKEYS.some((k) => k !== UIQ.fold && k !== UIQ.costOpen && Q.has(k)) && !ownQs().includes(coreQ(Q));
 const listQ = (k, d) => (Q.has(k) ? Q.get(k).split(",").filter(Boolean) : d);
 if (FROM_URL) { saved = { hl: listQ("h", DEF_HL), ban: listQ("x", []) }; fresh = false; }
 let viewing = FROM_URL; // a shared view stays out of this browser's saved state until Save
-const hadOwn = (() => { try { return !!localStorage.getItem(KEY); } catch { return false; } })();
 // Picks and banishes made while looking at a shared view: a visitor with nothing saved yet keeps them (the view
 // becomes theirs); a visitor with their own saved list is told they are not saved until "Save as mine".
 const save = () => {
   if (viewing) {
-    if (hadOwn) { $("shared").querySelector("span").textContent = "Your changes here are not saved yet. Save this view as yours?"; return; }
+    if (stored()) { $("shared").querySelector("span").textContent = "Your changes here are not saved yet. Save this view as yours?"; return; }
     adopt(); return;
   }
   try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
@@ -903,9 +904,8 @@ function writeUrl() {
   const s = q.toString().replace(/%2C/g, ",").replace(/%40/g, "@");
   try { history.replaceState(history.state, "", location.pathname + (s ? "?" + s : "") + location.hash); } catch {}
   if (!viewing) try {
-    const own = coreQ(q), l = ownQs.filter((x) => x !== own); l.push(own);
-    ownQs.splice(0, ownQs.length, ...l.slice(-60));
-    localStorage.setItem(KEY + ".qs", JSON.stringify(ownQs)); localStorage.setItem(KEY + ".q", own);
+    const own = coreQ(q), l = ownQs().filter((x) => x !== own); l.push(own);
+    localStorage.setItem(KEY + ".qs", JSON.stringify(l.slice(-60))); localStorage.setItem(KEY + ".q", own);
   } catch {}
 }
 const isPick = (c) => c.rows.some((r) => r["Top pick"] === "Yes");
@@ -1041,6 +1041,17 @@ $("undo").addEventListener("click", () => { if (undoFn) undoFn(); undoFn = null;
 // Undo puts My Picks and Banished back exactly as they were
 const undoTo = (hl, ban) => () => { saved.hl = hl; saved.ban = ban; save(); render(); };
 const nameOf = (key) => { const [id, y] = String(key).split("@"); const c = CARS.find((x) => x.id === id); return c ? (y ? y + " " : "") + c.title : ""; };
+// With the site open in two tabs, a change in one shows in the other too. Without this, the other's next change would save
+// the lists it read when it opened, and the first tab's change would be lost. A tab the browser had put to sleep is not
+// told of a change, so it looks when it is back in front.
+function fromOtherTab() {
+  const s = viewing ? null : stored(); if (!s || JSON.stringify(s) === JSON.stringify(saved)) return;
+  saved = s; undoFn = null; toastEl.hidden = true; // an Undo from before would take the other tab's change back as well
+  render(); if (dlg.open) reopenDetail();
+}
+addEventListener("storage", (e) => { if (e.key === KEY) fromOtherTab(); });
+addEventListener("pageshow", fromOtherTab);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) fromOtherTab(); });
 // take a key out of a list; when the whole model is in the list, keep its other years in it
 function dropKey(list, key) {
   const id = modelOf(key); let l = saved[list];
@@ -1364,8 +1375,12 @@ const markTabs = () => { const t = dlg.querySelector(".vtabs"); if (!t) return;
   t.classList.toggle("ml", t.scrollLeft > 4); t.classList.toggle("mr", t.scrollLeft + t.clientWidth < t.scrollWidth - 4); };
 dlg.addEventListener("scroll", (e) => { if (e.target === dlg) markMore(); else if (e.target.classList?.contains("vtabs")) markTabs(); }, { passive: true, capture: true });
 addEventListener("resize", () => { if (dlg.open) { markMore(); markTabs(); } });
+// A tap outside closes the car. Text selected in it can end outside too, which also counts as a click there: that press
+// began inside, so the car stays open.
+let pressed = null;
+dlg.addEventListener("pointerdown", (e) => { pressed = e.target; });
 dlg.addEventListener("click", (e) => {
-  if (e.target === dlg) { dlg.close(); return; }
+  if (e.target === dlg) { if (pressed === dlg) dlg.close(); return; }
   if (e.target.closest(".morebtn")) { dlg.scrollBy({ top: dlg.clientHeight * .7, behavior: "smooth" }); return; }
   const ct = e.target.closest(".costtog:not([data-costcmp])");
   if (ct) { ui.costOpen = !ui.costOpen; saveUi(); ct.nextElementSibling.hidden = !ui.costOpen; ct.setAttribute("aria-expanded", String(ui.costOpen));
@@ -1432,7 +1447,7 @@ $("home").addEventListener("click", (e) => {
 });
 if (FROM_URL) {
   const sb = $("shared"); sb.hidden = false;
-  if (!hadOwn) $("shmine").textContent = "Start fresh";
+  if (!stored()) $("shmine").textContent = "Start fresh";
   $("shsave").addEventListener("click", adopt);
   $("shmine").addEventListener("click", () => { location.href = location.pathname + location.hash; });
 }

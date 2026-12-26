@@ -97,3 +97,45 @@ test("My Picks can be compared in a table", async ({ page }) => {
   await page.locator(`table.cmp .rm[data-hl="${a}"]`).click();
   await expect(page.locator("table.cmp thead th")).toHaveCount(n);
 });
+
+// ---- the site open in two tabs ----
+async function secondTab(page, before = () => {}) {
+  const p = await page.context().newPage();
+  p.on("pageerror", (e) => errors.push(e.message));
+  await before(p);
+  await open(p);
+  return p;
+}
+
+test("two open tabs keep each other's picks and banished cars", async ({ page }) => {
+  await open(page);
+  const other = await secondTab(page);
+  const [a, b, c] = await keys(page, "rest");
+  await page.locator(`.sect.rest .card[data-id="${a}"] [data-hl]`).click();
+  await page.locator(`.sect.rest .card[data-id="${b}"] [data-ban]`).click();
+  await expect(page.locator("#toast")).toBeVisible();
+  // the other tab shows both without a reload, and its own change is saved with them
+  await expect.poll(() => keys(other, "hl")).toContain(a);
+  await expect.poll(() => keys(other, "rest")).not.toContain(b);
+  await other.locator(`.sect.rest .card[data-id="${c}"] [data-hl]`).click();
+  const now = await saved(other);
+  expect(now.hl).toEqual(expect.arrayContaining([a, c]));
+  expect(now.ban).toEqual([b]);
+  // the Undo left on the first tab's screen would have taken back the second tab's change as well
+  await expect.poll(() => keys(page, "hl")).toContain(c);
+  await expect(page.locator("#toast")).toBeHidden();
+});
+
+test("a tab that was asleep takes over the other tab's picks when it is back in front", async ({ page }) => {
+  await open(page);
+  // a tab that sleeps is not told of the change
+  const other = await secondTab(page, (p) => p.addInitScript(() => addEventListener("storage", (e) => e.stopImmediatePropagation())));
+  const [a, b] = await keys(page, "rest");
+  await page.locator(`.sect.rest .card[data-id="${a}"] [data-hl]`).click();
+  expect((await saved(other)).hl).toContain(a);
+  expect(await keys(other, "hl")).not.toContain(a);
+  await other.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  expect(await keys(other, "hl")).toContain(a);
+  await other.locator(`.sect.rest .card[data-id="${b}"] [data-hl]`).click();
+  expect((await saved(page)).hl).toEqual(expect.arrayContaining([a, b]));
+});
