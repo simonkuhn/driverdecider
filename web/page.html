@@ -1464,12 +1464,13 @@ if (FROM_URL) {
 }
 // a link, or a reload, with a car open opens that car again
 openFromUrl(Q);
-// offline support (sw.js); an installed app also saves every detail photo so cars open without a connection
-if ("serviceWorker" in navigator && window.isSecureContext) {
+// offline support (sw.js), once the page has all its files: the offline copy then reuses them instead of downloading them
+// again. An installed app also saves every detail photo so cars open without a connection.
+if ("serviceWorker" in navigator && window.isSecureContext) addEventListener("load", () => {
   navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then((r) => {
     if (navigator.standalone || matchMedia("(display-mode: standalone)").matches) r.active?.postMessage("warm");
   }).catch(() => {});
-}
+});
 // keep section jumps clear of the sticky filter bar
 try { const f = document.querySelector(".filters"); new ResizeObserver(() => document.documentElement.style.setProperty("--fh", f.offsetHeight + "px")).observe(f); } catch {}
 })();
