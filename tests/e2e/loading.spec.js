@@ -1,4 +1,5 @@
 // How the page loads: its fonts come from this site, nothing waits for them, and it appears in one piece.
+const crypto = require("crypto");
 const http = require("http");
 const { test, expect } = require("@playwright/test");
 const { watchErrors, open } = require("./helpers");
@@ -56,18 +57,26 @@ test("a letter beyond the basic ones brings in the extra font files, only then",
   await expect.poll(() => [...extra].sort()).toEqual(["instrument-sans-ext.woff2", "league-gothic-ext.woff2"]);
 });
 
-// The site at an address of its own, so that a test can see what is downloaded from it and can take it away: Playwright's
-// own offline switch also stops the offline worker from answering in WebKit.
+// The site at an address of its own, so that a test can see what is downloaded from it, can replace a file, and can take
+// it away: Playwright's own offline switch also stops the offline worker from answering in WebKit.
 async function ownAddress(baseURL) {
-  const answers = [];
-  const server = http.createServer((req, res) => http.get(new URL(req.url, baseURL), { headers: req.headers }, (r) => {
-    answers.push({ file: req.url.slice(1), status: r.statusCode });
-    res.writeHead(r.statusCode, r.headers);
-    r.pipe(res);
-  }));
+  const answers = [], replaced = {};
+  const server = http.createServer((req, res) => {
+    const file = req.url.slice(1);
+    if (replaced[file]) {
+      answers.push({ file, status: 200 });
+      res.writeHead(200, { "content-type": file.endsWith(".js") ? "text/javascript" : "image/jpeg" });
+      return res.end(replaced[file]);
+    }
+    http.get(new URL(req.url, baseURL), { headers: req.headers }, (r) => {
+      answers.push({ file, status: r.statusCode });
+      res.writeHead(r.statusCode, r.headers);
+      r.pipe(res);
+    });
+  });
   await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
   const close = () => new Promise((closed) => { server.close(closed); server.closeAllConnections(); });
-  return { address: `http://127.0.0.1:${server.address().port}/`, answers, close };
+  return { address: `http://127.0.0.1:${server.address().port}/`, answers, replaced, close };
 }
 
 test.describe("offline", () => {
@@ -102,5 +111,44 @@ test.describe("offline", () => {
       expect(downloads.sort()).toEqual([...new Set(photos)].sort());
       expect(await page.evaluate(async (files) => (await Promise.all(files.map((f) => caches.match(f)))).filter((r) => r?.ok).length, photos)).toBe(photos.length);
     } finally { await browser.close(); await site.close(); }
+  });
+
+  test("after an update, a returning visitor downloads the changed photos only", async ({ page, request, baseURL }) => {
+    const site = await ownAddress(baseURL);
+    const size = (file) => page.evaluate(async (f) => (await (await fetch(f)).arrayBuffer()).byteLength, file);
+    const isSaved = (file) => page.evaluate((f) => caches.match(f).then(Boolean), file);
+    try {
+      await page.goto(site.address);
+      await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+      const worker = await (await request.get("sw.js")).text();
+      const [saved, opened] = ["PRECACHE", "PHOTOS"].map((name) => Object.entries(JSON.parse(worker.match(new RegExp(`const ${name} = (.*?);`))[1])).filter(([f]) => f.startsWith("img/")));
+      // two of the larger photos, as if their cars had been opened
+      for (const [file] of opened.slice(0, 2)) {
+        await size(file);
+        await expect.poll(() => isSaved(file)).toBe(true);
+      }
+
+      // the site's next version: a card photo and one of those larger photos are now other pictures
+      const next = { [saved[0][0]]: saved[1][0], [opened[0][0]]: opened[2][0] };
+      let changed = worker.replace(/const VERSION = ".*?"/, 'const VERSION = "next"');
+      for (const [file, other] of Object.entries(next)) {
+        site.replaced[file] = await (await request.get(other)).body();
+        const hash = crypto.createHash("sha256").update(site.replaced[file]).digest("hex").slice(0, 12);
+        changed = changed.replace(/("[^"]+"): "[^"]+"/g, (entry, name) => (name === `"${file}"` ? `${name}: "${hash}"` : entry));
+      }
+      site.replaced["sw.js"] = changed;
+      site.answers.length = 0;
+      await page.reload();
+      await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(["dd-next"]);
+      const photos = () => site.answers.filter((a) => a.file.startsWith("img/")).map((a) => a.file).sort();
+      expect(photos()).toEqual(Object.keys(next).sort());
+
+      // the new pictures are in the offline copy, and so is every other photo it had
+      for (const file of Object.keys(next)) expect(await size(file)).toBe(site.replaced[file].length);
+      await page.reload();
+      await expect(page.locator("#sections .card").first()).toBeVisible();
+      await size(opened[1][0]);
+      expect(photos()).toEqual(Object.keys(next).sort());
+    } finally { await site.close(); }
   });
 });
