@@ -32,7 +32,7 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 | `.github/workflows/sheet-sync.yml` | On a ping from the sheet, and daily: reads the sheet and publishes any change. |
 | `tools/google-sheet/ping-site.gs` | The Apps Script in the Google Sheet that pings the workflow after an edit. |
 | `tools/build_page.py` | Wraps `web/page.html` into `site/index.html`, then runs `build_sw.py`. |
-| `web/sw.js`, `tools/build_sw.py` | The offline service worker. `build_sw.py` writes `site/sw.js` with a hash of every file in `site/`, so each deploy that changes data or photos makes installed apps refresh their saved copy. |
+| `web/sw.js`, `tools/build_sw.py` | The offline service worker. `build_sw.py` writes `site/sw.js` with a hash of every file in `site/`, so each deploy that changes data or photos makes browsers and installed apps refresh their saved copy. They download only the files that changed. |
 | `site/manifest.webmanifest` | Lets the site be added to a Home Screen or Dock and open full screen like an app. |
 | `.github/workflows/pages.yml` | Publishes `site/` to GitHub Pages on every push to `main`. |
 | `tests/`, `.github/workflows/tests.yml` | The checks run on every pull request (see Tests below). |
@@ -167,6 +167,8 @@ and Carsurvey.
 - **data** also runs `tests/test_report_gaps.py`: what counts as newly missing, and so sends an email.
 - **data** also runs `tests/test_ping_check.py`: which changes in the sheet count as an edit, and when an edit that came
   without a ping is told.
+- **data** also runs `tests/test_sw.py`: the offline worker lists each file with its hash, and a changed photo changes
+  its version.
 - **data** also runs `tests/test_page.py`: the files the page's head asks for are in `site/`, and each early download is
   one the page uses.
 - **site** (`tests/e2e`, Playwright): the page as the deploy builds it from `web/page.html`, in Chromium at iPhone 13
@@ -175,7 +177,8 @@ and Carsurvey.
   Back and links to a car; My Picks, Banished, year cards and Undo; the page staying where it was scrolled to when the
   list changes; shared links (the banner, a visitor's own picks left alone until Save as mine, tracking tags and
   mistyped links); the 5-year cost breakdown with and without insurance; how the page loads (nothing from other sites, no
-  waiting for the fonts, nothing half-done until the cars arrive, fonts saved for offline use).
+  waiting for the fonts, nothing half-done until the cars arrive); and the offline copy (fonts saved, each photo
+  downloaded once on a first visit, and after an update of the site only the changed ones).
 
 The tests don't depend on which cars the sheet holds or what they cost: number checks use the made-up cars in
 `tests/fixtures/data.js`. Run them locally with:

@@ -1,23 +1,26 @@
-"""Write site/sw.js (the offline service worker) and site/photos.json from web/sw.js.
+"""Write site/sw.js (the offline service worker) from web/sw.js.
 
 VERSION is a hash of every file in site/, so any change to the page, the car data or a photo changes sw.js,
-and installed copies of the app swap in a fresh cache on their next visit. The Pages workflow runs this
-before every deploy, so it never goes stale; build_page.py runs it too.
+and browsers make a new offline copy on their next visit. Each file is listed with the start of its own hash, so
+that they download only the files that changed. The Pages workflow runs this before every deploy, so it never goes
+stale; build_page.py runs it too.
 """
 import hashlib, json, os
 
 SITE = "site"
-SKIP = {"sw.js", "photos.json", "CNAME"}
+SKIP = {"sw.js", "CNAME"}
 files = sorted(
     os.path.relpath(os.path.join(d, f), SITE).replace(os.sep, "/")
     for d, _, fs in os.walk(SITE) for f in fs
 )
 files = [f for f in files if f not in SKIP and not f.startswith(".")]
 h = hashlib.sha256()
+hashes = {}
 for f in files:
-    h.update(f.encode() + b"\0")
     with open(os.path.join(SITE, f), "rb") as fh:
-        h.update(hashlib.sha256(fh.read()).digest())
+        hashes[f] = hashlib.sha256(fh.read())
+    h.update(f.encode() + b"\0" + hashes[f].digest())
+hashes["./"] = hashes["index.html"]  # the page is saved under the site's address
 sw = open("web/sw.js", encoding="utf-8").read()
 h.update(sw.encode())
 version = h.hexdigest()[:12]
@@ -32,7 +35,11 @@ cards = [f for f in files if f.startswith("img/") and f.endswith("_card.jpg")]
 # fetched when the app is installed (or as each car is opened): the larger detail photos
 photos = [f for f in files if f.startswith("img/") and not f.endswith("_card.jpg")]
 
-sw = sw.replace("__VERSION__", version).replace("__PRECACHE__", json.dumps(core + cards))
+
+def listed(names):
+    return json.dumps({f: hashes[f].hexdigest()[:12] for f in names})
+
+
+sw = sw.replace("__VERSION__", version).replace("__PRECACHE__", listed(core + cards)).replace("__PHOTOS__", listed(photos))
 open(os.path.join(SITE, "sw.js"), "w", encoding="utf-8").write(sw)
-open(os.path.join(SITE, "photos.json"), "w", encoding="utf-8").write(json.dumps(photos) + "\n")
 print(f"sw.js version {version}: {len(core) + len(cards)} files saved up front, {len(photos)} photos for installed apps")
