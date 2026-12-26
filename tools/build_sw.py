@@ -22,10 +22,12 @@ sw = open("web/sw.js", encoding="utf-8").read()
 h.update(sw.encode())
 version = h.hexdigest()[:12]
 
-# saved on first visit: the page, its data, icons and the card photos it shows straight away
+# saved on first visit: the page, its data, fonts, icons and the card photos it shows straight away. The -ext fonts
+# (letters few pages need) are saved only if the page asks for one.
 core = ["./", "data.js", "manifest.webmanifest", "favicon.svg", "favicon-32.png", "icon-192.png",
         "icon-512.png", "apple-touch-icon.png"]
 core = [f for f in core if f == "./" or f in files]
+core += [f for f in files if f.startswith("fonts/") and f.endswith(".woff2") and not f.endswith("-ext.woff2")]
 cards = [f for f in files if f.startswith("img/") and f.endswith("_card.jpg")]
 # fetched when the app is installed (or as each car is opened): the larger detail photos
 photos = [f for f in files if f.startswith("img/") and not f.endswith("_card.jpg")]
