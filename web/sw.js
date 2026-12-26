@@ -6,7 +6,6 @@
 const VERSION = "__VERSION__";
 const PRECACHE = __PRECACHE__;
 const CACHE = "dd-" + VERSION;
-const FONTS = "dd-fonts";
 const FRESH = ["", "index.html", "data.js", "manifest.webmanifest"]; // network first
 const scopeUrl = new URL("./", self.registration.scope).href;
 const rel = (url) => (url.startsWith(scopeUrl) ? url.slice(scopeUrl.length).split(/[?#]/)[0] : null);
@@ -15,7 +14,7 @@ self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE.map((p) => new Request(p, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("dd-") && k !== CACHE && k !== FONTS).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("dd-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // network first, with a time limit; a late network answer still refreshes the saved copy
@@ -28,23 +27,14 @@ function fresh(req, key) {
     return Promise.race([saved, late.then((m) => m || saved)]).then((r) => r || net);
   });
 }
-// saved copy first (photos, icons); anything not saved yet is fetched and kept
+// saved copy first (photos, fonts, icons); anything not saved yet is fetched and kept
 function stored(req) {
   return caches.open(CACHE).then((c) => c.match(req, { ignoreSearch: true }).then((m) => m || fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; })));
-}
-// Google Fonts: answer from the saved copy and refresh it in the background
-function font(req) {
-  return caches.open(FONTS).then((c) => c.match(req).then((m) => {
-    const net = fetch(req).then((r) => { if (r.ok || r.type === "opaque") c.put(req, r.clone()); return r; });
-    return m ? (net.catch(() => {}), m) : net;
-  }));
 }
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
-  const url = new URL(req.url);
-  if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") return e.respondWith(font(req));
   const p = rel(req.url);
   if (p === null) return; // other sites (NHTSA, KBB, CarGurus...) go straight to the network
   if (req.mode === "navigate") return e.respondWith(fresh(req, "./")); // any address in the app opens the saved page

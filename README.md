@@ -16,7 +16,8 @@ It is published with GitHub Pages and is meant to live at **driverdecider.zombe.
 | Path | What it is |
 | --- | --- |
 | `web/page.html` | The page itself: HTML, CSS and JS in one file, no build step or framework. |
-| `site/` | What GitHub Pages publishes: `index.html` (made from `web/page.html`), `data.js`, `img/`. |
+| `site/` | What GitHub Pages publishes: `index.html` (made from `web/page.html`), `data.js`, `img/`, `fonts/`. |
+| `site/fonts/` | The site's two typefaces, League Gothic and Instrument Sans, with their license (see Fonts below). |
 | `data/sheet-rows.json` | The Comparison tab's cells, as read from the Google Sheet. |
 | `data/cards.json` | The Cards tab (one card per car generation: titles, link slugs, photo links) plus the photo files made for it. |
 | `data/added-rows.json`, `data/added-cars.json` | The Add a car tab as read from the sheet, and the looked-up values for those cars (see `tools/added_cars.py`). |
@@ -118,6 +119,18 @@ in `web/page.html` (`COST_PARTS`, `costTip`). `tools/sitedata.py` holds the same
 sheet, adds a line to the "Missing data on the site" issue if the sheet's 5-year cost or fuel cost no longer follows
 from them, or if a row's description names a different generation than its card.
 
+### Fonts and the first view
+
+The two typefaces come from this site, so the first view doesn't wait for another server. The files in `site/fonts/`
+are the ones Google Fonts serves (downloaded December 25, 2026); the page's `@font-face` rules follow Google's
+stylesheet. The `-ext` files hold accented letters beyond Western European ones (such as Š or ő) and are downloaded
+only when the page shows one. Both typefaces are under the SIL Open Font License, whose text is next to the files; the
+rest of this repository is under `LICENSE`.
+
+The order of the page's `<link rel="preload">` lines is the order the files arrive in: the wordmark's font, the cars,
+the text font. The page never waits for a font (text shows in a stand-in until its own arrives), but it does wait for
+`data.js`, which is loaded before anything is drawn: filters, cards and footer then appear together, already in place.
+
 ## Link check
 
 `.github/workflows/check-links.yml` runs `tools/check_links.py` every Monday, after an update from the sheet that
@@ -154,12 +167,15 @@ and Carsurvey.
 - **data** also runs `tests/test_report_gaps.py`: what counts as newly missing, and so sends an email.
 - **data** also runs `tests/test_ping_check.py`: which changes in the sheet count as an edit, and when an edit that came
   without a ping is told.
+- **data** also runs `tests/test_page.py`: the files the page's head asks for are in `site/`, and each early download is
+  one the page uses.
 - **site** (`tests/e2e`, Playwright): the page as the deploy builds it from `web/page.html`, in Chromium at iPhone 13
   mini and desktop sizes, and in WebKit at iPhone 13 mini size. WebKit is Safari's engine; this is a test build of it,
   close to Safari on an iPhone but not the same. Cards, By year, filters and sorting; opening a car, on which version,
   Back and links to a car; My Picks, Banished, year cards and Undo; the page staying where it was scrolled to when the
   list changes; shared links (the banner, a visitor's own picks left alone until Save as mine, tracking tags and
-  mistyped links); the 5-year cost breakdown with and without insurance.
+  mistyped links); the 5-year cost breakdown with and without insurance; how the page loads (nothing from other sites, no
+  waiting for the fonts, nothing half-done until the cars arrive, fonts saved for offline use).
 
 The tests don't depend on which cars the sheet holds or what they cost: number checks use the made-up cars in
 `tests/fixtures/data.js`. Run them locally with:
