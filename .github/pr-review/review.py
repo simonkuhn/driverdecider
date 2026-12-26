@@ -20,9 +20,10 @@ Too much to read must not end in a review that isn't one:
     when any part has no review
 
 Nothing is reviewed or answered twice:
-  - after a push, only the files whose changes are not the ones already reviewed are read again; the last
-    review's findings about the others are checked and kept. A push that leaves the change as it was (main
-    merged into the branch) keeps its review whole. Running the job again by hand reads everything again
+  - after a push, only the files whose changes are not the ones already reviewed are read again; the model
+    repeats the last review's findings about the others that still hold. A push that leaves the change as it
+    was (main merged into the branch) keeps its review whole. Running the job again by hand reads everything
+  - when there is no review, the last one stays below the warning, and the next one starts from it
   - the model gets its last review and what was written on the pull request, and doesn't raise again what an
     answer settles
 
@@ -186,7 +187,8 @@ def get_diff(repo, pr, token):
     # Over 20,000 lines or 300 files GitHub gives no diff, but it still lists the files, each with its changes.
     print("GitHub gives no diff this large: reading it file by file", flush=True)
     return "".join(f"diff --git a/{f.get('previous_filename') or f['filename']} b/{f['filename']}\n"
-                   + (f"{f['patch']}\n" if f.get("patch") else f"({f['status']}; GitHub shows no text for it)\n")
+                   + (f"{f['patch']}\n" if f.get("patch") else
+                      f"({f['status']}, now blob {f.get('sha')}. GitHub shows no text for it: if it is text, open it.)\n")
                    for f in pages(f"/repos/{repo}/pulls/{pr}/files", token))
 
 
@@ -484,7 +486,8 @@ def names(files, most=5):
 
 
 def review(cfg, pr, files):
-    """The review of every file but those in cfg["same"]. Returns (the comment's text, whether every part has a review)."""
+    """The review of every file but those in cfg["same"]. Returns (the comment's text, whether every part has a review).
+    Raises NoReview when no part has one."""
     until = time.monotonic() + cfg["seconds"]
     large = [f for f in files if len(f[1]) > MAX_FILE_CHARS]
     parts = group([f for f in small(files) if f[0] not in cfg["same"]])
@@ -492,19 +495,21 @@ def review(cfg, pr, files):
     with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
         done = [r for rs in pool.map(lambda part: review_part(cfg, pr, part, files, until, tally, first=part is parts[0]), parts)
                 for r in rs]
+    if not done:
+        raise NoReview("Every file's diff is too long to review." if large else "There is no diff to review.")
     missing = [r for r in done if r[1] is None]
+    reasons = "".join(f"\n> - {names(f)}: {' '.join(why.split())}" for f, _, _, why in missing)
+    if len(missing) == len(done):
+        raise NoReview(reasons)
     out = []
-    if missing or not done:
-        out.append("> [!WARNING]\n> **" + ("Part of this pull request was not reviewed." if len(missing) < len(done)
-                                           else "This pull request was not reviewed.") + "**"
-                   + "".join(f"\n> - {names(f)}: {' '.join(why.split())}" for f, _, _, why in missing)
-                   + ("" if done else "\n> - every file's diff is too long to review" if large else "\n> - there is no diff to review"))
+    if missing:
+        out.append(f"> [!WARNING]\n> **Part of this pull request was not reviewed.**{reasons}")
     if large:
         out.append(f"_Left out, because a diff this long is usually made by a program: {names(large, 20)}._")
     good = [r for r in done if r[1] is not None]
     if cfg["same"]:
-        out.append(f"_Read again: {sum(map(len, parts))} of {len(files)} files, whose changes are new since {cfg['read'][:8]}. About the "
-                   "others, what still holds of the last review is kept._")
+        out.append(f"_Read again: {sum(map(len, parts))} of {len(files)} files, whose changes are new since {cfg['read'][:8]}. Of the last "
+                   "review's findings about the others, the model repeats those it says still hold._")
     if len(done) > 1:
         out.append(f"_Reviewed in {len(done)} parts, split between files. A bug between files of different parts is easier to miss._")
     for f, text, cut, _ in good:
@@ -513,7 +518,7 @@ def review(cfg, pr, files):
     out.append(f"<sub>`{cfg['model']}`, {cfg['effort']} effort: {sum(len(r[0]) for r in good)} of {len(files)} files, {tally.lookups} lookups in "
                f"the repository, {tally.input + tally.cached + tally.written:,} tokens read ({tally.cached:,} from cache), "
                f"{tally.output:,} written.</sub>")
-    return "\n\n".join(out), bool(done) and not missing
+    return "\n\n".join(out), not missing
 
 
 def without_keys(text, key):
@@ -546,7 +551,8 @@ def main(env=os.environ):
         diff = get_diff(repo, number, token)
         pr = github(f"/repos/{repo}/pulls/{number}", token)  # after the diff, so a push in between is seen here
         if pr["head"]["sha"] != sha:
-            raise NoReview("a newer commit was pushed, which has a review of its own")
+            print(f"A newer commit was pushed, which has a review of its own: {sha} is not reviewed.")
+            return 1
         files = split_files(diff)
         prints = {p: fingerprint(text) for p, text in small(files)}
         now = "".join(sorted(prints.values()))
@@ -566,13 +572,18 @@ def main(env=os.environ):
             older = f"Below is the review of {read[:8]}." if read else ""
             comment.keep(comment.marks(ing=sha, ed=read, _files=seen), f"{heading}\nUnder way. {older}".rstrip(), comment.text())
         text, whole = review(cfg, pr, files)
+        marks, top = comment.marks(ed=sha, _files=now) if whole else "", f"{heading}\n{NOTE}"
     except (NoReview, OSError, http.client.HTTPException, ValueError) as e:
-        text, whole = f"> [!WARNING]\n> **This pull request was not reviewed.** {e}", False
-    text = without_keys(text, key)
-    print(f"{heading}\n\n{text}")
+        why = re.sub(r"\n\s*\n", "\n", str(e))     # an empty line would end the heading
+        below, marks, text, whole = "", "", "", False
+        if read:     # the last review stays, and the next one starts from it
+            below = f" Below is still the review of {read[:8]}."
+            marks, text = comment.marks(ed=read, _files=seen), comment.text()
+        top = f"{heading}\n> [!WARNING]\n> **This pull request was not reviewed.**{below} Why: {why}"
+    top, text = without_keys(top, key), without_keys(text, key)
+    print(f"{top}\n\n{text}")
     if not dry:
-        comment.keep(comment.marks(ed=sha, _files=now) if whole else "",
-                     f"{heading}\n{NOTE}", text)
+        comment.keep(marks, top, text)
     return 0 if whole else 1
 
 
