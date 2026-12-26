@@ -1,0 +1,41 @@
+# Temporary, for this branch only: opens the site in Safari itself (simulated iPhone and iPad, and the Mac) and prints
+# what it measures. It is taken out before anything is merged.
+name: Safari check
+on:
+  push:
+    branches: [claude/project-thread-khxhvo]
+permissions:
+  contents: read
+concurrency:
+  group: safari-check
+  cancel-in-progress: true
+jobs:
+  safari:
+    name: ${{ matrix.kind }} on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, xcode-27]
+        kind: [iphone, ipad, mac]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: a6e9f4776f2bc11a70cac84080dad18662727ac2
+          path: old
+      - run: sudo safaridriver --enable && sw_vers && xcodebuild -version && safaridriver --version
+      - if: matrix.kind == 'mac'
+        run: defaults write -g AppleInterfaceStyle Dark
+      - run: |
+          (cd old && nohup python3 tests/serve.py 4180 > /tmp/old.log 2>&1 &)
+          nohup python3 tests/serve.py 4181 > /tmp/new.log 2>&1 &
+          sleep 3; curl -sf http://127.0.0.1:4180/ | wc -c; curl -sf http://127.0.0.1:4181/ | wc -c
+      - run: node tests/safari/check.js ${{ matrix.kind }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.runner }}-${{ matrix.kind }}
+          path: shots/
+          retention-days: 2
