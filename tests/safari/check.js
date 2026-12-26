@@ -43,11 +43,11 @@ async function start() {
   if (kind !== "mac") {
     const list = (w) => JSON.parse(run("xcrun", "simctl", "list", w, "-j"))[w];
     const runtimes = list("runtimes").filter((r) => r.isAvailable && /^iOS/.test(r.name)); log("iOS versions here", runtimes.map((r) => `${r.name} ${r.buildversion}`).join(", "));
-    const num = (v) => v.split(".").reduce((a, x, i) => a + +x / 1000 ** i, 0), rt = runtimes.sort((a, b) => num(a.version) - num(b.version)).at(-1);
-    const types = list("devicetypes");
-    for (const name of kind === "iphone" ? ["iPhone 13 mini", "iPhone 12 mini", "iPhone 17e", "iPhone 16e", "iPhone 17"] : ["iPad (A16)", "iPad (10th generation)", "iPad Air 11-inch (M3)", "iPad Air 11-inch (M2)", "iPad Air (5th generation)"]) {
+    const num = (v) => v.split(".").reduce((a, x, i) => a + +x / 1000 ** i, 0), types = list("devicetypes");
+    runtimes.sort((a, b) => num(b.version) - num(a.version)); // newest first; one of them can be for a single new iPhone only
+    find: for (const name of kind === "iphone" ? ["iPhone 13 mini", "iPhone 12 mini", "iPhone 17e", "iPhone 16e", "iPhone 17"] : ["iPad (A16)", "iPad (10th generation)", "iPad Air 11-inch (M3)", "iPad Air 11-inch (M2)", "iPad Air (5th generation)"]) {
       const t = types.find((x) => x.name === name); if (!t) { log("no such device", name); continue; }
-      try { udid = run("xcrun", "simctl", "create", "check-" + kind, t.identifier, rt.identifier); log("device", `${name}, ${rt.name}`); break; } catch (e) { log("cannot make", e.message); }
+      for (const rt of runtimes) try { udid = run("xcrun", "simctl", "create", "check-" + kind, t.identifier, rt.identifier); log("device", `${name}, ${rt.name} ${rt.buildversion}`); break find; } catch (e) { log("cannot make", `${name} with ${rt.identifier}`); }
     }
     run("xcrun", "simctl", "boot", udid); run("xcrun", "simctl", "bootstatus", udid, "-b"); run("xcrun", "simctl", "ui", udid, "appearance", "dark"); log("booted", udid);
     try { run("open", "-a", "Simulator", "--args", "-CurrentDeviceUDID", udid); } catch (e) { log("Simulator app", e.message); }
