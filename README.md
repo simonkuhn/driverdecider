@@ -154,17 +154,19 @@ and Carsurvey.
 - **data** also runs `tests/test_report_gaps.py`: what counts as newly missing, and so sends an email.
 - **data** also runs `tests/test_ping_check.py`: which changes in the sheet count as an edit, and when an edit that came
   without a ping is told.
-- **site** (`tests/e2e`, Playwright in Chromium at iPhone 13 mini and desktop sizes): the page as the deploy builds it
-  from `web/page.html`. Cards, By year, filters and sorting; opening a car, on which version, Back and links to a car; My Picks,
-  Banished, year cards and Undo; shared links (the banner, a visitor's own picks left alone until Save as mine,
-  tracking tags and mistyped links); the 5-year cost breakdown with and without insurance.
+- **site** (`tests/e2e`, Playwright): the page as the deploy builds it from `web/page.html`, in Chromium at iPhone 13
+  mini and desktop sizes, and in WebKit at iPhone 13 mini size. WebKit is Safari's engine; this is a test build of it,
+  close to Safari on an iPhone but not the same. Cards, By year, filters and sorting; opening a car, on which version,
+  Back and links to a car; My Picks, Banished, year cards and Undo; the page staying where it was scrolled to when the
+  list changes; shared links (the banner, a visitor's own picks left alone until Save as mine, tracking tags and
+  mistyped links); the 5-year cost breakdown with and without insurance.
 
 The tests don't depend on which cars the sheet holds or what they cost: number checks use the made-up cars in
 `tests/fixtures/data.js`. Run them locally with:
 
 ```
 python3 -m unittest discover -s tests      # data
-npm ci && npx playwright install chromium   # once
+npm ci && npx playwright install chromium webkit  # once
 npx playwright test                         # site (serves a built copy with tests/serve.py; the checkout is not changed)
 ```
 

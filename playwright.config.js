@@ -21,6 +21,9 @@ module.exports = defineConfig({
     // the main layout target, with the filters folded away as on a phone
     { name: "iphone", use: { ...devices["iPhone 13 Mini"], browserName: "chromium" } },
     { name: "desktop", use: { browserName: "chromium", viewport: { width: 1280, height: 800 } } },
+    // Safari's engine. This is a test build of it: close to Safari on an iPhone, not the same. It is drawn at 1x, as it
+    // has no graphics card to use here and each test takes several times as long at an iPhone's 3x.
+    { name: "iphone-webkit", use: { ...devices["iPhone 13 Mini"], browserName: "webkit", deviceScaleFactor: 1 } },
   ],
   webServer: {
     command: `python3 tests/serve.py ${PORT}`,
