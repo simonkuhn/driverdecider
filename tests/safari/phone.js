@@ -1,7 +1,7 @@
 // Temporary, for this branch only: opens the site in Safari on a simulated iPhone or iPad and prints what it measures.
 // The page is driven from inside: a small script added to it asks this program what to run and sends the answer back.
 // Pictures of the whole screen go to shots/. Usage: node phone.js iphone|ipad
-const { execFileSync, spawn } = require("child_process");
+const { execFile, execFileSync, spawn } = require("child_process");
 const fs = require("fs"), http = require("http");
 const kind = process.argv[2];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -11,17 +11,19 @@ fs.mkdirSync("shots", { recursive: true });
 
 // ---- the way in: each port passes the site on from another one, with the script added ----
 const DRIVE = `(() => { const id = Math.random().toString(36).slice(2);
-  const ask = async (last) => { for (;;) { try { const r = await fetch("/__next?id=" + id, { method: "POST", body: JSON.stringify(last || {}) }); last = null; const j = await r.json(); if (!j.script) continue;
+  const at = encodeURIComponent((performance.getEntriesByType("navigation")[0] || {}).name || location.href);
+  const ask = async (last) => { for (;;) { try { const r = await fetch("/__next?id=" + id + "&u=" + at, { method: "POST", body: JSON.stringify(last || {}) }); last = null; const j = await r.json(); if (!j.script) continue;
     try { last = { n: j.n, value: await (new Function("args", "return (async () => { " + j.script + " })()"))(j.args) }; } catch (e) { last = { n: j.n, error: String(e && e.stack || e) }; } } catch (e) { await new Promise((r) => setTimeout(r, 300)); } } };
   ask(); })();`;
 let page = null, waiting = null, n = 0, jobs = new Map(), queue = null; // page: the id of the page that is open now
-const seen = new Set(); let onNew = null;
+const seen = new Set(); let onNew = null, want = null; // want: the address the check is waiting for; other pages that open are left alone
+process.on("unhandledRejection", (e) => log("not waited for", String(e.message || e).slice(0, 200)));
 function serve(port, from) {
   http.createServer((q, s) => {
     if (q.url === "/__drive.js") { s.setHeader("content-type", "text/javascript"); s.end(DRIVE); return; }
     if (q.url.startsWith("/__next")) {
-      const id = new URL(q.url, "http://x").searchParams.get("id"); let body = ""; q.on("data", (d) => body += d); q.on("end", () => {
-        if (!seen.has(id)) { seen.add(id); page = id; onNew?.(); onNew = null; }
+      const { id, u } = Object.fromEntries(new URL(q.url, "http://x").searchParams); let body = ""; q.on("data", (d) => body += d); q.on("end", () => {
+        if (!seen.has(id)) { seen.add(id); if (want && u !== want) log("another page opened", u); else { page = id; onNew?.(); onNew = null; } }
         try { const m = JSON.parse(body || "{}"); if (m.n && jobs.has(m.n)) { const j = jobs.get(m.n); jobs.delete(m.n); m.error ? j.no(new Error(m.error)) : j.yes(m.value); } } catch {}
         const t = setTimeout(() => { if (waiting?.s === s) waiting = null; s.end("{}"); }, 8000);
         if (id !== page) { clearTimeout(t); s.end("{}"); return; }
@@ -37,14 +39,21 @@ function pump() { if (!queue || !waiting) return; const { s, t } = waiting; wait
 const js = (script, ...args) => new Promise((yes, no) => { const k = ++n; const t = setTimeout(() => { jobs.delete(k); no(new Error("no answer from the page: " + script.slice(0, 80))); }, 25000);
   jobs.set(k, { yes: (v) => { clearTimeout(t); yes(v); }, no: (e) => { clearTimeout(t); no(e); } }); queue = { n: k, script, args }; pump(); });
 const fresh1 = (ms = 60000) => new Promise((yes, no) => { const t = setTimeout(() => no(new Error("the page didn't open")), ms); onNew = () => { clearTimeout(t); yes(); }; });
-let udid = "", opened = false;
-const go = async (u) => { const p = fresh1(); if (!opened) { run("xcrun", "simctl", "openurl", udid, u); opened = true; } else js("setTimeout(() => { location.href = args[0] }, 20)", u).catch(() => {}); await p; };
+let udid = "", opened = false, opens = 0;
+const openUrl = (u) => new Promise((yes, no) => execFile("xcrun", ["simctl", "openurl", udid, u], { timeout: 120000 }, (e, o, err) => e ? no(new Error("openurl: " + (err || e.message).trim().slice(0, 300))) : yes()));
+const go = async (u) => {
+  for (let i = 1; ; i++) {
+    const v = new URL(u); v.searchParams.set("n", ++opens); want = v.href; const p = fresh1(opened ? 60000 : 90000); p.catch(() => {});
+    try { if (!opened) await openUrl(want); else js("setTimeout(() => { location.href = args[0] }, 20)", want).catch(() => {}); await p; opened = true; return; }
+    catch (e) { if (i === 5) throw e; log("opening " + want, `try ${i}: ${String(e.message || e).slice(0, 200)}`); opened = false; await sleep(10000); }
+  }
+};
 const OLD = "http://127.0.0.1:4390/", NEW = "http://127.0.0.1:4391/", FIX = "http://127.0.0.1:4392/";
 serve(4390, 4180); serve(4391, 4181); serve(4392, 4182); // browsers refuse port 4190
 
 const ready = () => js(`while (!document.querySelector('#sections .card')) await new Promise((r) => setTimeout(r, 50)); await document.fonts.ready;
   await Promise.race([Promise.all([...document.images].map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))), new Promise((r) => setTimeout(r, 8000))]); return 1;`);
-const fresh = async (base, q) => { await go(base); await ready(); await js("localStorage.clear()"); await go(base + (q || "?n=" + n)); await ready(); };
+const fresh = async (base, q) => { await go(base); await ready(); await js("localStorage.clear()"); await go(base + (q || "")); await ready(); };
 const place = () => js("return { y: Math.round(scrollY), h: document.documentElement.scrollHeight }");
 const center = (css) => js("document.querySelector(args[0]).scrollIntoView({ block: 'center' })", css);
 const click = (css) => js("document.querySelector(args[0]).click()", css);
@@ -96,7 +105,7 @@ async function looks(which, base, pics) {
   boot();
   try { run("bash", "-c", 'open "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID ' + udid); } catch (e) { log("Simulator app", e.message); }
   await step("first page", async () => {
-    try { await go(NEW); } catch (e) { shot(`${kind}-first`); opened = false; await go(NEW); }
+    await sleep(20000); await go(NEW);
     await sleep(6000); shot(`${kind}-first-start`); run("xcrun", "simctl", "terminate", udid, "com.apple.mobilesafari"); await sleep(1500); opened = false; await go(NEW); await sleep(4000); shot(`${kind}-second-start`);
     await ready(); await fresh(NEW);
     log("environment", await js(`const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.append(p); const s = getComputedStyle(p).padding; p.remove();
@@ -114,7 +123,7 @@ async function looks(which, base, pics) {
   }); };
   await labels("");
   await step("reload, and Back from another page", async () => {
-    await fresh(NEW); await js("scrollTo(0, 2400)"); await sleep(1500); const a = await place(); let p = fresh1(); js("setTimeout(() => location.reload(), 20)").catch(() => {}); await p; await ready(); await sleep(800); log("reload", `${(await place()).y - a.y} px (from ${a.y})`);
+    await fresh(NEW); await js("scrollTo(0, 2400)"); await sleep(1500); const a = await place(); want = null; let p = fresh1(); js("setTimeout(() => location.reload(), 20)").catch(() => {}); await p; await ready(); await sleep(800); log("reload", `${(await place()).y - a.y} px (from ${a.y})`);
   });
   await step("sideways", async () => {
     run("osascript", "-e", 'tell application "Simulator" to activate', "-e", "delay 1", "-e", 'tell application "System Events" to key code 123 using command down'); await sleep(3000);
@@ -123,7 +132,7 @@ async function looks(which, base, pics) {
     for (const [which, base] of [["old", OLD], ["new", NEW]]) await step(`sideways jumps, ${which} page`, () => jumps(which, base, "model"));
     run("osascript", "-e", 'tell application "System Events" to key code 124 using command down'); await sleep(2500);
   });
-  await step("driven by Safari's own WebDriver", async () => {
+  if (kind === "iphone") await step("driven by Safari's own WebDriver", async () => {
     const d = spawn("safaridriver", ["-p", "4444", "--diagnose"], { stdio: "inherit" }); process.on("exit", () => d.kill()); await sleep(2500);
     const wd = async (method, path, body, ms = 60000) => { const r = await fetch("http://127.0.0.1:4444" + path, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(ms) }); const j = await r.json(); if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${JSON.stringify(j.value).slice(0, 400)}`); return j.value; };
     let S = ""; for (const caps of [{ platformName: "iOS", "safari:useSimulator": true, "safari:deviceUDID": udid }, { platformName: "iOS", "safari:useSimulator": true }, { platformName: "iOS", "safari:deviceUDID": udid }]) { try { const v = await wd("POST", "/session", { capabilities: { alwaysMatch: { browserName: "safari", ...caps } } }, 75000); S = v.sessionId; log("session", v.capabilities); break; } catch (e) { log("no session with " + JSON.stringify(caps), e.message); } }

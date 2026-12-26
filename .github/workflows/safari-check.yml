@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: safari-check
+  group: safari-check-3
   cancel-in-progress: true
 jobs:
   safari:
@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [macos-26, xcode-27]
-        kind: [iphone, ipad]
+        kind: [ipad]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps:

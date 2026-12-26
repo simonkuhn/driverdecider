@@ -25,10 +25,24 @@
 <meta name="apple-mobile-web-app-title" content="Decider">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>/* #dark or #light in the address forces a theme (used by the layout preview) */ try { const m = location.hash.match(/^#(dark|light)$/); if (m) document.documentElement.dataset.theme = m[1]; } catch {}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<!-- What the first view needs, asked for as soon as the page starts to arrive and in this order: the wordmark's font,
+     the cars, the text font. The page never waits for a font: text shows in a stand-in until its own arrives. -->
+<link rel="preload" href="fonts/league-gothic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="data.js" as="script">
+<link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* Fonts: Google Fonts' own files, kept on this site so the first view doesn't wait for another server. The -ext files
+   hold accented letters beyond Western European ones and are downloaded only when the page shows such a letter; they
+   come first because the last rule that has a character wins. */
+@font-face { font-family: "League Gothic"; font-weight: 400; font-display: swap; src: url(fonts/league-gothic-ext.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Instrument Sans"; font-weight: 400 700; font-display: swap; src: url(fonts/instrument-sans-ext.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "League Gothic"; font-weight: 400; font-display: swap; src: url(fonts/league-gothic.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Instrument Sans"; font-weight: 400 700; font-display: swap; src: url(fonts/instrument-sans.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
 /* Layout: a wordmark over a lane-line rule, a sticky strip of filter chips, then a wall of
    movie-poster cards (two across on an iPhone, three or four on a desktop) in sections with colored bars:
    My Picks, the rest (Top Picks starred), Banished.
@@ -519,6 +533,10 @@ dialog.detail::backdrop { background: rgb(8 10 12 / .62); }
 .shbtn button:focus-visible { outline: 2px solid #f5c542; outline-offset: 2px; }
 </style>
 
+<!-- The cars, before anything is drawn. The rest of the page is built from them: with this at the end it would first show
+     half-done (every filter open, the footer on top) and then jump. -->
+<script src="data.js"></script>
+
 <div class="shared" id="shared" role="region" aria-label="Shared view" hidden><div class="shin">
   <p><b>You're looking at a view someone shared.</b> <span>Your own picks and filters are untouched. Save this view as yours?</span></p>
   <div class="shbtn"><button type="button" id="shsave" class="pri">Save as mine</button><button type="button" id="shmine">Use my own</button></div>
@@ -583,7 +601,6 @@ dialog.detail::backdrop { background: rgb(8 10 12 / .62); }
 <dialog class="detail" id="detail" aria-labelledby="dTitle"></dialog>
 <div class="toast" id="toast" role="status" hidden><span id="toastT"></span><button type="button" id="undo">Undo</button></div>
 
-<script src="data.js"></script>
 <script>
 (() => {
 "use strict";
@@ -640,9 +657,11 @@ const yearsOf = (rows) => { const y = [...new Set(rows.map((r) => r.Year))].sort
 
 // ---- saved choices (this browser only) ----
 const KEY = "driverdecider.v1";
+const stored = () => { try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); return s && Array.isArray(s.hl) && Array.isArray(s.ban) ? s : null; } catch { return null; } };
 // first visit starts with these in My Picks; after that, whatever this browser saved
-let saved = { hl: ["impreza4", "impreza5", "corolla10", "corolla11"], ban: [] }, fresh = true;
-try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && Array.isArray(s.hl) && Array.isArray(s.ban)) { saved = s; fresh = false; } } catch {}
+const DEF_HL = ["impreza4", "impreza5", "corolla10", "corolla11"];
+let saved = stored(), fresh = !saved;
+if (fresh) saved = { hl: [...DEF_HL], ban: [] };
 // a shared link carries the whole page in its address (?h=picks&x=banished&v=year...); it wins over this browser's saved state
 const Q = new URLSearchParams(location.search);
 const UIQ = { view: "v", sort: "s", max: "p", type: "t", drive: "d", fuel: "f", safe: "sf", rel: "r", cmp: "c", same: "o", costOpen: "b", fold: "fl" };
@@ -652,22 +671,21 @@ const QKEYS = [...Object.values(UIQ), "h", "x", "z"];
 const coreQ = (q) => { const c = new URLSearchParams(); for (const k of QKEYS) if (q.has(k)) c.set(k, q.get(k)); return c.toString(); };
 // The page keeps its own state in the address too. This browser remembers the addresses it wrote itself, so a reload,
 // a second tab, a bookmark or the address bar's suggestion of an older one opens this browser's own view, not a shared one.
-const ownQs = (() => { try {
+// They are read each time they are needed, because another open tab adds its own.
+const ownQs = () => { try {
   const l = JSON.parse(localStorage.getItem(KEY + ".qs") || "[]"), one = localStorage.getItem(KEY + ".q");
-  return [...(Array.isArray(l) ? l : []), ...(one == null ? [] : [one])];
-} catch { return []; } })();
+  return [...new Set([...(Array.isArray(l) ? l : []), ...(one == null ? [] : [one])])];
+} catch { return []; } };
 // What is folded open (the filters, a cost breakdown) says nothing about the view: a link with only that opens the visitor's own.
-const FROM_URL = QKEYS.some((k) => k !== UIQ.fold && k !== UIQ.costOpen && Q.has(k)) && !ownQs.includes(coreQ(Q));
-const DEF_HL = ["impreza4", "impreza5", "corolla10", "corolla11"];
+const FROM_URL = QKEYS.some((k) => k !== UIQ.fold && k !== UIQ.costOpen && Q.has(k)) && !ownQs().includes(coreQ(Q));
 const listQ = (k, d) => (Q.has(k) ? Q.get(k).split(",").filter(Boolean) : d);
 if (FROM_URL) { saved = { hl: listQ("h", DEF_HL), ban: listQ("x", []) }; fresh = false; }
 let viewing = FROM_URL; // a shared view stays out of this browser's saved state until Save
-const hadOwn = (() => { try { return !!localStorage.getItem(KEY); } catch { return false; } })();
 // Picks and banishes made while looking at a shared view: a visitor with nothing saved yet keeps them (the view
 // becomes theirs); a visitor with their own saved list is told they are not saved until "Save as mine".
 const save = () => {
   if (viewing) {
-    if (hadOwn) { $("shared").querySelector("span").textContent = "Your changes here are not saved yet. Save this view as yours?"; return; }
+    if (stored()) { $("shared").querySelector("span").textContent = "Your changes here are not saved yet. Save this view as yours?"; return; }
     adopt(); return;
   }
   try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
@@ -906,9 +924,8 @@ function writeUrl() {
   const s = q.toString().replace(/%2C/g, ",").replace(/%40/g, "@");
   try { history.replaceState(history.state, "", location.pathname + (s ? "?" + s : "") + location.hash); } catch {}
   if (!viewing) try {
-    const own = coreQ(q), l = ownQs.filter((x) => x !== own); l.push(own);
-    ownQs.splice(0, ownQs.length, ...l.slice(-60));
-    localStorage.setItem(KEY + ".qs", JSON.stringify(ownQs)); localStorage.setItem(KEY + ".q", own);
+    const own = coreQ(q), l = ownQs().filter((x) => x !== own); l.push(own);
+    localStorage.setItem(KEY + ".qs", JSON.stringify(l.slice(-60))); localStorage.setItem(KEY + ".q", own);
   } catch {}
 }
 const isPick = (c) => c.rows.some((r) => r["Top pick"] === "Yes");
@@ -1044,6 +1061,17 @@ $("undo").addEventListener("click", () => { if (undoFn) undoFn(); undoFn = null;
 // Undo puts My Picks and Banished back exactly as they were
 const undoTo = (hl, ban) => () => { saved.hl = hl; saved.ban = ban; save(); render(); };
 const nameOf = (key) => { const [id, y] = String(key).split("@"); const c = CARS.find((x) => x.id === id); return c ? (y ? y + " " : "") + c.title : ""; };
+// With the site open in two tabs, a change in one shows in the other too. Without this, the other's next change would save
+// the lists it read when it opened, and the first tab's change would be lost. A tab the browser had put to sleep is not
+// told of a change, so it looks when it is back in front.
+function fromOtherTab() {
+  const s = viewing ? null : stored(); if (!s || JSON.stringify(s) === JSON.stringify(saved)) return;
+  saved = s; undoFn = null; toastEl.hidden = true; // an Undo from before would take the other tab's change back as well
+  render(); if (dlg.open) reopenDetail();
+}
+addEventListener("storage", (e) => { if (e.key === KEY) fromOtherTab(); });
+addEventListener("pageshow", fromOtherTab);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) fromOtherTab(); });
 // take a key out of a list; when the whole model is in the list, keep its other years in it
 function dropKey(list, key) {
   const id = modelOf(key); let l = saved[list];
@@ -1370,8 +1398,12 @@ const markTabs = () => { const t = dlg.querySelector(".vtabs"); if (!t) return;
   t.classList.toggle("ml", t.scrollLeft > 4); t.classList.toggle("mr", t.scrollLeft + t.clientWidth < t.scrollWidth - 4); };
 dlg.addEventListener("scroll", (e) => { if (e.target === dlg) markMore(); else if (e.target.classList?.contains("vtabs")) markTabs(); }, { passive: true, capture: true });
 addEventListener("resize", () => { if (dlg.open) { markMore(); markTabs(); } });
+// A tap outside closes the car. Text selected in it can end outside too, which also counts as a click there: that press
+// began inside, so the car stays open.
+let pressed = null;
+dlg.addEventListener("pointerdown", (e) => { pressed = e.target; });
 dlg.addEventListener("click", (e) => {
-  if (e.target === dlg) { dlg.close(); return; }
+  if (e.target === dlg) { if (pressed === dlg) dlg.close(); return; }
   if (e.target.closest(".morebtn")) { dlg.scrollBy({ top: dlg.clientHeight * .7, behavior: "smooth" }); return; }
   const ct = e.target.closest(".costtog:not([data-costcmp])");
   if (ct) { ui.costOpen = !ui.costOpen; saveUi(); ct.nextElementSibling.hidden = !ui.costOpen; ct.setAttribute("aria-expanded", String(ui.costOpen));
@@ -1438,7 +1470,7 @@ $("home").addEventListener("click", (e) => {
 });
 if (FROM_URL) {
   const sb = $("shared"); sb.hidden = false;
-  if (!hadOwn) $("shmine").textContent = "Start fresh";
+  if (!stored()) $("shmine").textContent = "Start fresh";
   $("shsave").addEventListener("click", adopt);
   $("shmine").addEventListener("click", () => { location.href = location.pathname + location.hash; });
 }
