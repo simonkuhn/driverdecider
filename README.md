@@ -173,9 +173,11 @@ and Carsurvey.
   mini and desktop sizes, and in WebKit at iPhone 13 mini size. WebKit is Safari's engine; this is a test build of it,
   close to Safari on an iPhone but not the same. Cards, By year, filters and sorting; opening a car, on which version,
   Back and links to a car; My Picks, Banished, year cards and Undo; the page staying where it was scrolled to when the
-  list changes; shared links (the banner, a visitor's own picks left alone until Save as mine, tracking tags and
-  mistyped links); the 5-year cost breakdown with and without insurance; how the page loads (nothing from other sites, no
-  waiting for the fonts, nothing half-done until the cars arrive, fonts saved for offline use).
+  list changes; three things Safari draws its own way (no outline around a button after a tap, small photos in the
+  compare table, room for long filter labels); shared links (the banner, a visitor's own picks left alone until Save
+  as mine, tracking tags and mistyped links); the 5-year cost breakdown with and without insurance; how the page loads
+  (nothing from other sites, no waiting for the fonts, nothing half-done until the cars arrive, fonts saved for
+  offline use).
 
 The tests don't depend on which cars the sheet holds or what they cost: number checks use the made-up cars in
 `tests/fixtures/data.js`. Run them locally with:
