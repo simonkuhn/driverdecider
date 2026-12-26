@@ -117,6 +117,7 @@ img { max-width: 100%; }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pressed :focus-visible { outline-color: transparent !important; } /* the last thing used was not a key: see the script */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .wrap { max-width: 1240px; margin: 0 auto;
@@ -172,7 +173,9 @@ button { font: inherit; color: inherit; }
   .fold.on .funnel { fill: var(--accent); stroke: var(--accent); }
   .row2.folded > select:not(#sort):not(#max) { display: none; }
 }
-@media (max-width: 600px) { .seg { flex: 1 1 0; } .seg button { flex: 1; min-height: 32px; } .row2 select { flex: 1 1 calc(50% - 8px); max-width: none; } .row2 #type, .row2 #sort { flex-basis: 100%; } .count { flex: 1 1 calc(50% - 8px); margin-left: 0; padding-right: 4px; white-space: normal; text-align: right; } }
+@media (max-width: 600px) { .seg { flex: 1 1 0; } .seg button { flex: 1; min-height: 32px; } .row2 select { flex: 1 1 calc(50% - 8px); max-width: none; } .row2 #type, .row2 #sort { flex-basis: 100%; } .count { flex: 1 1 calc(50% - 8px); margin-left: 0; padding-right: 4px; white-space: normal; text-align: right; }
+  /* a choice too long for half the width gets a row of its own: it would be cut off, in Safari 26 even without a "…" */
+  .row2 #safe:has([value="Med"]:checked), .row2 #rel:has([value="Med"]:checked, [value="High"]:checked) { flex-basis: 100%; } }
 @media (min-width: 1100px) { .fold { display: none; } }
 /* iPhone landscape and iPad: three aligned columns, with the same Hide filters button as the phone.
    Open: view+button / shape drive fuel / safety reliability sort / price count. Folded: sort price count. */
@@ -184,6 +187,12 @@ button { font: inherit; color: inherit; }
   .row2 .count { margin-left: 0; align-self: center; padding-right: 4px; white-space: normal; text-align: right; }
   .row2 #type { order: 1; } .row2 #drive { order: 2; } .row2 #fuel { order: 3; } .row2 #safe { order: 4; } .row2 #rel { order: 5; } .row2 #sort { order: 6; } .row2 #max { order: 7; } .row2 .count { order: 8; grid-column: span 2; }
   .row2.folded .count { grid-column: auto; }
+}
+/* there the longest sort label needs two columns, and the price moves up into the gap */
+@media (min-width: 601px) and (max-width: 940px) {
+  .row2:has(#sort [value="costins"]:checked) { grid-auto-flow: dense; }
+  .row2:has(#sort [value="costins"]:checked) #sort { grid-column: span 2; }
+  .row2:has(#sort [value="costins"]:checked):not(.folded) .count { grid-column: auto; }
 }
 .count { margin-left: auto; color: var(--muted); font-size: .85rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* desktop: a big By model / By year switch on the left, the seven dropdowns and the count in a 4-column, 2-row grid beside it */
@@ -233,7 +242,7 @@ button { font: inherit; color: inherit; }
 .cmp thead th { background: var(--surface); vertical-align: bottom; }
 .cmp thead th:first-child { position: sticky; left: 0; z-index: 2; border-right: 1px solid var(--line); }
 .cmp .car { display: grid; gap: 2px; min-width: 128px; }
-.cmp .car img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; margin-bottom: 4px; background: var(--line); }
+.cmp .car img { width: 0; min-width: 100%; /* not 100% wide: Safari would make the column as wide as the photo file */ aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; margin-bottom: 4px; background: var(--line); }
 .cmp .car .brand { font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; opacity: 1; text-shadow: none; }
 .cmp .car button.open { all: unset; cursor: pointer; display: grid; gap: 2px; border-radius: 8px; }
 .cmp .car .ttl2 { font: 400 1.35rem/1 var(--display); text-transform: uppercase; color: var(--ink); }
@@ -1089,6 +1098,9 @@ function setBan(id, v) {
   saved.ban = saved.ban.filter((x) => x !== id); saved.hl = saved.hl.filter((x) => !(v && x === id));
   if (v) saved.ban.push(id); save(); render();
 }
+// The page often moves the focus itself: to the X of an opened car, or back to a button that was drawn anew. Safari
+// outlines the button then, also after a tap or a click. The outline is for people who use the keyboard.
+for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => document.documentElement.classList.toggle("pressed", type === "pointerdown"), true);
 document.addEventListener("click", (e) => {
   const m = e.target.closest("[data-cmp],[data-same]");
   if (m) { if (m.dataset.cmp) ui.cmp = m.dataset.cmp; else ui.same = !ui.same; saveUi(); render(); document.querySelector(m.dataset.cmp ? `[data-cmp="${m.dataset.cmp}"]` : "[data-same]")?.focus(); return; }
