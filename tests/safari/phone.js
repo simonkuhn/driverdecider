@@ -3,7 +3,7 @@
 // Pictures of the whole screen go to shots/. Usage: node phone.js iphone|ipad
 const { execFile, execFileSync, spawn } = require("child_process");
 const fs = require("fs"), http = require("http");
-const kind = process.argv[2];
+const kind = process.argv[2], taps = process.argv[3] === "taps"; // taps: only the parts that need real touches
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (k, v) => console.log(`@@ ${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`);
 const run = (...a) => { try { return execFileSync(a[0], a.slice(1), { encoding: "utf8", timeout: 240000, stdio: ["ignore", "pipe", "pipe"] }).trim(); } catch (e) { throw new Error(`${a.join(" ")}: ${((e.stderr || "") + (e.stdout || "") || e.message).toString().trim().slice(0, 500)}`); } };
@@ -112,20 +112,20 @@ async function looks(which, base, pics) {
       return { ua: navigator.userAgent, inside: [innerWidth, innerHeight], screen: [screen.width, screen.height], dpr: devicePixelRatio, safeArea: s, dark: matchMedia('(prefers-color-scheme: dark)').matches, scrollAnchoring: CSS.supports('overflow-anchor', 'none'), wide: document.documentElement.scrollWidth, scale: visualViewport.scale, seen: document.visibilityState }`));
     shot(`${kind}-top`);
   });
-  for (const view of ["model", "year"]) for (const [which, base] of [["old", OLD], ["new", NEW]]) await step(`jumps, ${which} page, by ${view}`, () => jumps(which, base, view));
-  await step("toast and Sections button", async () => { await fresh(NEW); await js("scrollTo(0, 1500)"); await sleep(600); await click(".sect.rest .card [data-ban]"); await sleep(700); shot(`${kind}-toast`); });
-  await looks("new", NEW, true); await looks("fix", FIX, true);
+  if (!taps) for (const view of ["model", "year"]) for (const [which, base] of [["old", OLD], ["new", NEW]]) await step(`jumps, ${which} page, by ${view}`, () => jumps(which, base, view));
+  if (!taps) await step("toast and Sections button", async () => { await fresh(NEW); await js("scrollTo(0, 1500)"); await sleep(600); await click(".sect.rest .card [data-ban]"); await sleep(700); shot(`${kind}-toast`); });
+  if (!taps) { await looks("new", NEW, true); await looks("fix", FIX, true); }
   const labels = async (tag) => { for (const [which, base] of [["new", NEW], ["fix", FIX]]) await step(`${tag}labels, ${which} page`, async () => {
     await fresh(base); await js("if (document.querySelector('#fold').getAttribute('aria-expanded') === 'false') document.querySelector('#fold').click()");
     await js("for (const [i, v] of [['safe', 'Med'], ['rel', 'Med'], ['sort', 'costins']]) { const e = document.getElementById(i); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }"); await sleep(400);
     await js("document.querySelector('.filters').scrollIntoView({ block: 'center' })"); await sleep(500); shot(`${kind}-${tag}${which}-labels`);
     log(`${tag}label boxes, ${which} page`, await js("return [...document.querySelectorAll('.filters select')].map((e) => { const r = e.getBoundingClientRect(); return [e.id, Math.round(r.width), Math.round(r.top)]; })"));
   }); };
-  await labels("");
-  await step("reload, and Back from another page", async () => {
+  if (!taps) await labels("");
+  if (!taps) await step("reload, and Back from another page", async () => {
     await fresh(NEW); await js("scrollTo(0, 2400)"); await sleep(1500); const a = await place(); want = null; let p = fresh1(); js("setTimeout(() => location.reload(), 20)").catch(() => {}); await p; await ready(); await sleep(800); log("reload", `${(await place()).y - a.y} px (from ${a.y})`);
   });
-  await step("sideways", async () => {
+  if (!taps) await step("sideways", async () => {
     run("osascript", "-e", 'tell application "Simulator" to activate', "-e", "delay 1", "-e", 'tell application "System Events" to key code 123 using command down'); await sleep(3000);
     await fresh(NEW); log("sideways", await js("return [innerWidth, innerHeight]")); shot(`${kind}-land-top`);
     await labels("land-"); await looks("land-new", NEW, true); await looks("land-fix", FIX, true);
@@ -138,16 +138,30 @@ async function looks(which, base, pics) {
     let S = ""; for (const caps of [{ platformName: "iOS", "safari:useSimulator": true, "safari:deviceUDID": udid }, { platformName: "iOS", "safari:useSimulator": true }, { platformName: "iOS", "safari:deviceUDID": udid }]) { try { const v = await wd("POST", "/session", { capabilities: { alwaysMatch: { browserName: "safari", ...caps } } }, 75000); S = v.sessionId; log("session", v.capabilities); break; } catch (e) { log("no session with " + JSON.stringify(caps), e.message); } }
     if (!S) { try { log("WebDriver logs", run("bash", "-c", "tail -c 2500 $(ls -t ~/Library/Logs/com.apple.WebDriver/* | head -1)").replace(/\n/g, " | ")); } catch (e) { log("WebDriver logs", e.message); } return; }
     const ex = (script) => wd("POST", `/session/${S}/execute/sync`, { script, args: [] });
-    const tap = (x, y) => wd("POST", `/session/${S}/actions`, { actions: [{ type: "pointer", id: "p1", parameters: { pointerType: "touch" }, actions: [{ type: "pointerMove", duration: 0, x: Math.round(x), y: Math.round(y), origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pause", duration: 80 }, { type: "pointerUp", button: 0 }] }] });
+    const tap = (x, y) => wd("POST", `/session/${S}/actions`, { actions: [{ type: "pointer", id: "p1", parameters: { pointerType: "touch" }, actions: [{ type: "pointerMove", duration: 0, x: Math.round(x), y: Math.round(y), origin: "viewport" }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }] }] });
     const v = () => ex("return { scale: +visualViewport.scale.toFixed(3), width: Math.round(visualViewport.width), left: Math.round(visualViewport.offsetLeft), y: Math.round(scrollY), focus: document.activeElement.id }");
-    await wd("POST", `/session/${S}/url`, { url: "http://127.0.0.1:4181/" }); await sleep(2500);
-    await ex("const f = document.querySelector('#fold'); if (f.getAttribute('aria-expanded') === 'false') f.click(); document.querySelector('#safe').scrollIntoView({ block: 'center' })"); await sleep(600);
-    const r = await ex("const r = document.getElementById('safe').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]"); log("before the dropdown", await v());
-    await tap(r[0], r[1]); await sleep(1500); shot(`${kind}-dropdown`); log("dropdown open", await v()); await tap(20, 300); await sleep(1200); log("dropdown closed", await v()); shot(`${kind}-dropdown-closed`);
-    await ex("document.querySelector('.sect.rest .card [data-open]').scrollIntoView({ block: 'center' })"); await sleep(500); const c = await ex("const r = document.querySelector('.sect.rest .card [data-open]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]"); await tap(c[0], c[1]); await sleep(1200); log("car opened by a tap", await ex(RING)); shot(`${kind}-tap-car`);
-    for (const port of [4180, 4181]) { await wd("POST", `/session/${S}/url`, { url: `http://127.0.0.1:${port}/` }); await sleep(3000);
-      for (const what of ["hl", "ban"]) { const q = `[...document.querySelectorAll('.sect.rest .card')][9].querySelector('[data-${what}]')`; await ex(`${q}.scrollIntoView({ block: 'center' })`); await sleep(700); const r = await ex(`const r = ${q}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, scrollY, document.querySelectorAll('.sect.rest .card').length]`);
-        await tap(r[0], r[1]); await sleep(1000); const z = await ex("return [scrollY, document.querySelectorAll('.sect.rest .card').length]"); log(`real tap on ${what}, ${port === 4180 ? "old" : "new"} page`, `moved ${Math.round(z[0] - r[2])} px, cars in the list ${r[3]} -> ${z[1]}`); if (what === "ban") shot(`${kind}-tap-toast-${port}`); } }
+    const load = async (port, q = "") => { await wd("POST", `/session/${S}/url`, { url: `http://127.0.0.1:${port}/${q}` }); for (let i = 0; i < 40 && !(await ex("return document.querySelectorAll('#sections .card').length && document.fonts.status === 'loaded'")); i++) await sleep(250); await sleep(700); };
+    const at = async (q, block = "center") => { await ex(`${q}.scrollIntoView({ block: '${block}' })`); await sleep(500); return ex(`const r = ${q}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]`); };
+    const one = (css) => `document.querySelector(${JSON.stringify(css)})`;
+    const seen = "const t = document.getElementById('toast'), r = t.getBoundingClientRect(); return { hidden: t.hidden, text: t.textContent, top: Math.round(r.top), bottom: Math.round(r.bottom), inside: innerHeight, seen: Math.round(visualViewport.height) }";
+    for (const port of [4181, 4182]) await step(`taps on ${port}`, async () => {
+      await load(port); await ex("localStorage.clear()"); await load(port);
+      let c = await at(one("#fold")); await tap(...c); await sleep(700); log(`${port} Show filters tapped`, await ex("return document.querySelector('#fold').textContent.trim()"));
+      c = await at(one("#safe")); log(`${port} before the dropdown`, await v()); await tap(...c); await sleep(1500); log(`${port} dropdown open`, await v()); shot(`${kind}-${port}-dropdown`);
+      await tap(190, 620); await sleep(1500); log(`${port} dropdown closed`, { ...(await v()), ring: await ex(RING) }); shot(`${kind}-${port}-dropdown-closed`);
+      c = await at(one('#view [data-view="year"]')); await tap(...c); await sleep(900); log(`${port} By year tapped`, await ex("return document.querySelector('#count').textContent + ', ' + document.querySelectorAll('#sections .card').length + ' cards'"));
+      c = await at(one('#view [data-view="model"]')); await tap(...c); await sleep(900);
+      c = await at(one(".sect.rest .card [data-open]")); const y = await ex("return Math.round(scrollY)"); await tap(...c); await sleep(1200); log(`${port} car opened by a tap`, { ring: await ex(RING), open: await ex("return document.querySelector('#detail').open") }); shot(`${kind}-${port}-tap-car`);
+      c = await ex("const r = document.querySelector('#dClose').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]"); await tap(...c); await sleep(900); log(`${port} car closed by a tap`, { ring: await ex(RING), open: await ex("return document.querySelector('#detail').open"), moved: (await ex("return Math.round(scrollY)")) - y });
+      c = await at(one(".sect.hl [data-tog]")); await tap(...c); await sleep(700); log(`${port} Collapse tapped`, await ex(RING)); shot(`${kind}-${port}-tap-collapse`);
+    });
+    for (const port of [4180, 4181]) await step(`bookmark and banish on ${port}`, async () => {
+      await load(port); await ex("localStorage.clear()"); await load(port);
+      for (const view of ["model", "year"]) { if (view === "year") { await tap(...(await at(one('#view [data-view="year"]')))); await sleep(900); }
+        for (const what of ["hl", "ban"]) { const q = `(() => { const c = [...document.querySelectorAll('.sect.rest .card')]; return c[Math.floor(c.length / 2)]; })().querySelector('[data-${what}]')`; const c = await at(q), a = await ex("return [Math.round(scrollY), document.querySelectorAll('.sect.rest .card').length]");
+          await tap(...c); await sleep(800); if (what === "ban") { log(`${port} toast`, await ex(seen)); await ex("const t = document.getElementById('toast'); setInterval(() => { t.hidden = false; }, 30)"); } await sleep(400);
+          const z = await ex("return [Math.round(scrollY), document.querySelectorAll('.sect.rest .card').length]"); log(`${port} real tap on ${what}, by ${view}`, `moved ${z[0] - a[0]} px (from ${a[0]}), cars in the list ${a[1]} -> ${z[1]}`); if (what === "ban") shot(`${kind}-${port}-toast-${view}`); } } });
+    await step("Sections button above the toolbar", async () => { await load(4181); await ex("scrollTo(0, 2500)"); await sleep(500); await ex("scrollTo(0, 2300)"); await sleep(900); const r = await ex("const b = document.querySelector('#jumpbtn'), r = b.getBoundingClientRect(); return { away: b.classList.contains('away'), top: Math.round(r.top), bottom: Math.round(r.bottom), inside: innerHeight }"); log("Sections button", r); shot(`${kind}-sections`); });
     await wd("DELETE", `/session/${S}`).catch(() => {});
   });
   process.exit(0);

@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: safari-check-3
+  group: safari-check-4
   cancel-in-progress: true
 jobs:
   safari:
@@ -15,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26, xcode-27]
-        kind: [ipad]
+        runner: [macos-26]
+        kind: [iphone]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps:
@@ -32,7 +32,7 @@ jobs:
           (cd fix && nohup python3 tests/serve.py 4182 > /tmp/fix.log 2>&1 &)
           nohup python3 tests/serve.py 4181 > /tmp/new.log 2>&1 &
           sleep 3; for p in 4180 4181 4182; do curl -sf http://127.0.0.1:$p/ | wc -c; done
-      - run: node tests/safari/phone.js ${{ matrix.kind }}
+      - run: node tests/safari/phone.js ${{ matrix.kind }} taps
       - uses: actions/upload-artifact@v4
         if: always()
         with:
