@@ -1,5 +1,4 @@
 // How the page loads: its fonts come from this site, nothing waits for them, and it appears in one piece.
-const crypto = require("crypto");
 const http = require("http");
 const { test, expect } = require("@playwright/test");
 const { watchErrors, open } = require("./helpers");
@@ -115,26 +114,40 @@ test.describe("offline", () => {
 
   test("after an update, a returning visitor downloads the changed photos only", async ({ page, request, baseURL }) => {
     const site = await ownAddress(baseURL);
-    const size = (file) => page.evaluate(async (f) => (await (await fetch(f)).arrayBuffer()).byteLength, file);
-    const isSaved = (file) => page.evaluate((f) => caches.match(f).then(Boolean), file);
+    // the offline copy: each file with the start of its hash, as the worker lists them
+    const copy = () => page.evaluate(async () => {
+      const files = {};
+      for (const name of await caches.keys()) {
+        const c = await caches.open(name);
+        for (const r of await c.keys()) {
+          const hash = await crypto.subtle.digest("SHA-256", await (await c.match(r)).arrayBuffer());
+          files[new URL(r.url).pathname.slice(1) || "./"] = [...new Uint8Array(hash, 0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("");
+        }
+      }
+      return files;
+    });
     try {
       await page.goto(site.address);
-      await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
       const worker = await (await request.get("sw.js")).text();
-      const [saved, opened] = ["PRECACHE", "PHOTOS"].map((name) => Object.entries(JSON.parse(worker.match(new RegExp(`const ${name} = (.*?);`))[1])).filter(([f]) => f.startsWith("img/")));
-      // two of the larger photos, as if their cars had been opened
-      for (const [file] of opened.slice(0, 2)) {
-        await size(file);
-        await expect.poll(() => isSaved(file)).toBe(true);
+      const [files, larger] = ["PRECACHE", "PHOTOS"].map((name) => JSON.parse(worker.match(new RegExp(`const ${name} = (.*?);`))[1]));
+      await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+      // two of the larger photos join it, as if their cars had been opened
+      const [first, second, third] = Object.keys(larger);
+      for (const file of [first, second]) {
+        expect(await page.evaluate((f) => fetch(f).then((r) => r.ok), file)).toBe(true);
+        files[file] = larger[file];
       }
+      await expect.poll(copy).toEqual(files);
 
       // the site's next version: a card photo and one of those larger photos are now other pictures
-      const next = { [saved[0][0]]: saved[1][0], [opened[0][0]]: opened[2][0] };
+      const cards = Object.keys(files).filter((f) => f.endsWith("_card.jpg"));
+      const next = { [cards[0]]: cards[1], [first]: third };
       let changed = worker.replace(/const VERSION = ".*?"/, 'const VERSION = "next"');
       for (const [file, other] of Object.entries(next)) {
         site.replaced[file] = await (await request.get(other)).body();
-        const hash = crypto.createHash("sha256").update(site.replaced[file]).digest("hex").slice(0, 12);
-        changed = changed.replace(/("[^"]+"): "[^"]+"/g, (entry, name) => (name === `"${file}"` ? `${name}: "${hash}"` : entry));
+        const hash = files[other] || larger[other];
+        changed = changed.replace(`"${file}": "${files[file]}"`, `"${file}": "${hash}"`);
+        files[file] = hash;
       }
       site.replaced["sw.js"] = changed;
       site.answers.length = 0;
@@ -142,12 +155,11 @@ test.describe("offline", () => {
       await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(["dd-next"]);
       const photos = () => site.answers.filter((a) => a.file.startsWith("img/")).map((a) => a.file).sort();
       expect(photos()).toEqual(Object.keys(next).sort());
+      expect(await copy()).toEqual(files);
 
-      // the new pictures are in the offline copy, and so is every other photo it had
-      for (const file of Object.keys(next)) expect(await size(file)).toBe(site.replaced[file].length);
+      // the visit after that takes every photo from the offline copy
       await page.reload();
       await expect(page.locator("#sections .card").first()).toBeVisible();
-      await size(opened[1][0]);
       expect(photos()).toEqual(Object.keys(next).sort());
     } finally { await site.close(); }
   });
