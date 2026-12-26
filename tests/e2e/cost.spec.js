@@ -44,14 +44,14 @@ test("the breakdown compares each part with the middle of your list", async ({ p
   await page.locator('.card[data-id="gamma"] .poster').click();
   const d = page.locator("#detail");
   await d.locator(".costtog").click();
-  // 4 model years; buy parts 7,831 / 8,956 / 11,188 / 11,747 -> middle 10,072; gamma 11,747 is 1,700 more
+  // 4 versions; buy parts 7,831 / 8,956 / 11,188 / 11,747 -> middle 10,072; gamma 11,747 is 1,700 more
   await expect(d.locator(".costparts li").first().locator(".vs")).toHaveText("$1,700 more than the middle of your list");
-  await expect(d.locator(".costnote")).toContainText("among the 4 model years");
+  await expect(d.locator(".costnote")).toContainText("among the 4 versions");
   // banishing a car changes the middle
   await page.keyboard.press("Escape");
   await page.locator('.card[data-id="beta"] [data-ban]').click();
   await page.locator('.card[data-id="gamma"] .poster').click();
-  await expect(page.locator("#detail .costnote")).toContainText("among the 3 model years");
+  await expect(page.locator("#detail .costnote")).toContainText("among the 3 versions");
 });
 
 test("sorting by 5-year cost, with insurance, and by price", async ({ page }) => {
@@ -83,4 +83,12 @@ test("a Top Pick carries the gold star", async ({ page }) => {
   await open(page);
   await expect(page.locator('.card[data-id="alpha"] .pickstar')).toBeVisible();
   await expect(page.locator('.card[data-id="beta"] .pickstar')).toHaveCount(0);
+  // By year: only the year that is one (the 2014 Alpha), on its card and on the car's page
+  await page.locator('#view [data-view="year"]').click();
+  for (const [year, stars] of [[2014, 1], [2015, 0]]) {
+    await expect(page.locator(`.card[data-id="alpha@${year}"] .pickstar`)).toHaveCount(stars);
+    await page.locator(`.card[data-id="alpha@${year}"] .poster`).click();
+    await expect(page.locator("#detail .pickflag")).toHaveCount(stars);
+    await page.keyboard.press("Escape");
+  }
 });

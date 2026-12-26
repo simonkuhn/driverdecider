@@ -1,4 +1,5 @@
-// An empty MPG, safety or reliability cell in the sheet shows as a dash, never as a zero or a gap.
+// An empty cell in the sheet: MPG, safety and reliability show a dash, never a zero or a gap; a summary is taken from the
+// car's other years; and without a CarGurus id there is no CarGurus link.
 const { test, expect } = require("@playwright/test");
 const { watchErrors, useFixture, open, keys, choose } = require("./helpers");
 
@@ -39,4 +40,24 @@ test("an empty safety or reliability level shows a dash on the card", async ({ p
   await expect(stat(page, "gamma", "Safety")).toHaveText("—");
   await expect(stat(page, "gamma", "Reliability")).toHaveText("—");
   await expect(stat(page, "beta", "Safety")).toHaveText("High");
+});
+
+test("a summary missing on the first year is taken from another", async ({ page }) => {
+  await useFixture(page, empty(0, 0, "Summary"));
+  await open(page);
+  await expect(page.locator('.card[data-id="alpha"] .tag')).toHaveText("A made-up car for testing.");
+  await page.locator('.card[data-id="alpha"] .poster').click();
+  await expect(page.locator("#detail .sum")).toHaveText("A made-up car for testing.");
+});
+
+test("a car without a CarGurus id has no CarGurus links", async ({ page }) => {
+  const links = page.locator('#detail a[href*="cargurus.com"]');
+  await useFixture(page, ';CARS[1].cg = "d1";');
+  await open(page);
+  await page.locator('.card[data-id="alpha"] .poster').click();
+  await expect(page.locator("#detail dt", { hasText: "Number for sale" })).toBeAttached();
+  await expect(links).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.locator('.card[data-id="beta"] .poster').click();
+  await expect(links).toHaveCount(2); // the number for sale and the button; the line for all years needs more than one
 });
