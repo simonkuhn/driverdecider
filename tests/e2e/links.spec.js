@@ -44,6 +44,36 @@ test("reloading your own page is not a shared view", async ({ page }) => {
   expect(await keys(page, "hl")).toContain(id);
 });
 
+test("reloading your own page is not a shared view after another tab was used", async ({ page }) => {
+  await open(page);
+  const other = await page.context().newPage();
+  await open(other);
+  await page.locator('#view [data-view="year"]').click();
+  await expect(page).toHaveURL(/[?&]v=year/);
+  await choose(other, "sort", "price");
+  await expect(other).toHaveURL(/[?&]s=price/);
+  await page.reload();
+  await expect(page.locator("#sections .card").first()).toBeAttached();
+  await expect(page.locator("#shared")).toBeHidden();
+});
+
+test("a shared view in one tab and your own list in another stay apart", async ({ page, browser }) => {
+  const link = await sharedLink(browser);
+  await open(page);
+  const view = await page.context().newPage();
+  await view.goto(link.url);
+  await expect(view.locator("#shared")).toBeVisible();
+  // this browser's first pick is made while the shared view is open
+  const mine = (await keys(page, "rest")).find((x) => x !== link.pick && x !== link.ban);
+  await page.locator(`.card[data-id="${mine}"] [data-hl]`).click();
+  const own = await saved(page);
+  await view.waitForTimeout(200);
+  expect((await keys(view, "hl")).sort()).toEqual([...link.hl].sort());
+  await view.locator(`.card[data-id="${mine}"] [data-hl]`).click();
+  await expect(view.locator("#shared")).toContainText("not saved yet");
+  expect(await saved(page)).toEqual(own);
+});
+
 test("a visitor with saved picks sees the shared view, and keeps their own until Save as mine", async ({ page, browser }) => {
   const s = await sharedLink(browser);
   // this visitor has picks of their own

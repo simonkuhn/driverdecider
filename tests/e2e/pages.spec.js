@@ -102,6 +102,24 @@ test("a car opens with its details, and Back closes it", async ({ page }) => {
   await expect(page).not.toHaveURL(/[?&]car=/);
 });
 
+test("selecting text in an open car and letting go beside it keeps the car open", async ({ page }) => {
+  await page.setViewportSize({ width: 1080, height: 800 }); // on a phone the car leaves no room beside it
+  await open(page);
+  await page.locator("#sections .card .poster").first().click();
+  const dlg = page.locator("#detail");
+  await expect(dlg).toBeVisible();
+  const box = await dlg.boundingBox(), title = await dlg.locator("#dTitle").boundingBox(), y = title.y + title.height / 2;
+  await page.mouse.move(title.x + 5, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 40, y, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  await expect(dlg).toBeVisible();
+  // a click that starts beside the car still closes it
+  await page.mouse.click(box.x - 40, y);
+  await expect(dlg).toBeHidden();
+});
+
 test("a link to a car opens that car and version", async ({ page }) => {
   await open(page);
   const all = await cars(page);
