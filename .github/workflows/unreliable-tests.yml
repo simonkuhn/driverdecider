@@ -1,0 +1,25 @@
+name: unreliable-tests
+# Every day: tests that failed and passed on the same files, that failed again after passing, or that failed for want of memory, a
+# port, a Simulator. Each gets a GitHub issue. The script is a copy, kept up to date from outside this repository, and says what counts.
+on:
+  schedule:
+    - cron: '7 11 * * *'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+  issues: write
+concurrency:
+  group: unreliable-tests
+  cancel-in-progress: false
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # (3 days, as GitHub's schedule can leave out a day)
+      - name: Which tests failed without a fault in the code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/ci-check/unreliable_tests.py --issues --days 3 tests.yml
