@@ -33,6 +33,8 @@ EVERY_RUN = [
     (re.compile(r"-derivedDataPath\s+\S*(runner\.temp|RUNNER_TEMP)"), "builds in a folder that is thrown away"),
     (re.compile(r"rm\s+-rf?\s+\S*DerivedData"), "deletes the build folder"),
 ]
+# What finds an earlier result: the shared script, Tethys' plan of its build, or a job named `tested` that others wait for.
+LOOKS_FOR_A_RESULT = re.compile(r"already_tested\.py\s+--job|build-plan\.py|needs\.tested\.outputs")
 ALLOW = re.compile(r"^[ \t]*#[ \t]*ci-check:[ \t]*allow[ \t]+([\w-]+)[ \t]*:[ \t]*(\S.*)$", re.M)
 
 
@@ -114,10 +116,14 @@ def check(name, text, public=False):
     if tested and not re.search(r"^concurrency\s*:", top, re.M) and not all(block(block(jobs[1:], n, 2)[1:], "concurrency", 4) for n in names):
         add("repeat", "-", "no concurrency group: an older run goes on after a newer push")
     push = events.get("push")
-    if push is not None and re.search(r"\bmain\b", push) and (len(events) > 1 or re.search(r"branches\s*:\s*\[[^\]]*,", push)
-                                                               or len(re.findall(r"^\s*-\s", "\n".join(block(push.split("\n"), "branches", 4)), re.M)) > 1):
-        if not re.search(r"\btested\b|already", text, re.I):
-            add("repeat", "-", "it runs for a branch or pull request and again on main: main should use the earlier result")
+    if push is not None:
+        listed = "\n".join(l for l in block(push.split("\n"), "branches", 4) if not l.lstrip().startswith("#"))
+        many = re.search(r"\[[^\]]*,", listed) or len(re.findall(r"^\s*-\s", listed, re.M)) > 1
+        everywhere = re.search(r"['\"]\*\*?['\"]", listed) or not listed and not re.search(r"^\s*(tags|branches-ignore)\s*:", push, re.M)
+        if everywhere or re.search(r"\bmain\b", listed) and (len(events) > 1 or many):
+            if not LOOKS_FOR_A_RESULT.search("\n".join(l for l in lines if not l.lstrip().startswith("#"))):
+                add("repeat", "-", "it runs for a branch or pull request and again on main: main should use the earlier result "
+                                   "(already_tested.py beside this script finds it)")
     for n in names:
         body = block(jobs[1:], n, 2)
         job = "\n".join(body)
