@@ -2,6 +2,8 @@
 # - data: the build rules and the 5-year cost math (tests/test_data.py, Python only)
 # - site: the page in a browser (tests/e2e, Playwright): the main views, My Picks and Banished, shared links and the
 #   cost breakdown. In Chromium at iPhone 13 mini and desktop sizes, in WebKit (Safari's engine) at iPhone 13 mini size
+# On main they run only when they didn't pass on exactly these files in the last 24 hours, in the pull request for
+# example (.github/ci-check/already_tested.py). Run workflow and Re-run jobs always run them.
 # The tests don't depend on which cars the Google Sheet holds or what they cost, so a sheet edit doesn't break them.
 name: Tests
 
@@ -13,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: tests-${{ github.ref }}
@@ -24,10 +27,21 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Did these tests pass on the same files already
+        id: same
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # No answer, for whatever reason: the tests run
+        run: |
+          python3 .github/ci-check/already_tested.py --job "data" --step "Data tests" >> "$GITHUB_OUTPUT" \
+            || echo "::warning::no answer to whether these tests passed already: they run"
       - uses: actions/setup-python@v5
+        if: steps.same.outputs.run == ''
         with:
           python-version: '3.12'
-      - run: python3 -W ignore::ResourceWarning -m unittest discover -s tests -v
+      - name: Data tests
+        if: steps.same.outputs.run == ''
+        run: python3 -W ignore::ResourceWarning -m unittest discover -s tests -v
 
   site:
     name: site (${{ matrix.browser }})
@@ -43,16 +57,30 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Did these tests pass on the same files already
+        id: same
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # No answer, for whatever reason: the tests run
+        run: |
+          python3 .github/ci-check/already_tested.py --job "site (${{ matrix.browser }})" --step "Site tests" >> "$GITHUB_OUTPUT" \
+            || echo "::warning::no answer to whether these tests passed already: they run"
       - uses: actions/setup-python@v5
+        if: steps.same.outputs.run == ''
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
+        if: steps.same.outputs.run == ''
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
+        if: steps.same.outputs.run == ''
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npx playwright test ${{ matrix.projects }}
+        if: steps.same.outputs.run == ''
+      - name: Site tests
+        if: steps.same.outputs.run == ''
+        run: npx playwright test ${{ matrix.projects }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
