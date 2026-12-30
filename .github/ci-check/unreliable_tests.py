@@ -14,7 +14,7 @@ What counts:
   came back     a test failed, its step passed after that, and the test failed again: on the same branch, or on two branches
                 that are tested by pushes (trains, main). This can also be a fault that was put in twice
   the machine   the log of a failed job names a cause outside the code: a program killed for want of memory, a full disk, a
-                port that is in use, no Simulator, Apple's timestamp service
+                port that is in use, no Simulator, Apple's timestamp service. Or none of its steps failed: the runner was lost
 
 An issue is found again by its title. One that is open gets a comment for new cases; one that was closed is opened again
 when the test failed after that. Close it with the fix. Nothing is run again here, and no failure is taken away.
@@ -47,7 +47,7 @@ FAILED_TESTS = [re.compile(p) for p in (
 )]
 # What a log says when it wasn't the code. Only the log of a job that failed is read.
 MACHINE = [(re.compile(p), what) for p, what in (
-    (r"\bsignal:? 9\b|\bKilled: 9\b|title=out of memory::", "a program was killed, most likely for want of memory"),
+    (r"\bsignal:? 9\b|\bKilled: 9\b|title=out of memory::", "a program was killed (signal 9): for want of memory, or by the test itself"),
     (r"No space left on device", "the disk was full"),
     (r"Address already in use|AddrInUse", "a port was in use"),
     (r"^no iPhone Simulator here|Unable to boot the Simulator|Timeout waiting for screen surfaces", "the Simulator wasn't ready"),
@@ -163,6 +163,7 @@ class Job:
         self.files, self.pushed = files_of(run), run["event"] == "push"
         steps = job.get("steps") or []
         self.step = next((s["name"] for s in steps if s["conclusion"] == "failure"), "")
+        self.lost = not self.passed and not self.step       # (GitHub then has no log of it)
         self.good = {s["name"] for s in steps if s["conclusion"] == "success"}
         self.tests, self.causes = [], []
 
@@ -172,7 +173,7 @@ class Job:
 
     def names(self):
         """What an issue is about: each test, or the job when there are none or too many to be separate faults."""
-        return self.tests if 0 < len(self.tests) <= SEVERAL else ["%s: %s" % (self.name, self.step or "the job")]
+        return self.tests if 0 < len(self.tests) <= SEVERAL else ["%s: %s" % (self.name, self.step or "the runner was lost")]
 
 
 def same_place(before, job):
@@ -198,6 +199,8 @@ def read_jobs(call, log, workflows, since):
         failed = sorted((job for job in jobs if not job.passed), key=lambda job: (job.at, job.id))
         for job, text in zip(failed, pool.map(lambda job: log(job.id), failed)):
             job.tests, job.causes = read_log(text)
+            if job.lost and not job.tests:
+                job.causes.append("no step of it failed, most likely the runner was lost")
         files, between, last = {(job.workflow, job.files) for job in failed}, [], {}
         for job in failed:
             for name in job.names():
@@ -263,7 +266,7 @@ def report(call, found):
         issue = issues.get(title(name))
         if issue is None:
             body = "\n".join([MARK, "This failed without a fault in the code, or it looks so. Found in the runs of the last days:", ""] + lines(cases) + [
-                "", "Fix the cause, or remove the test if another one checks the same. Running it again until it passes is no fix. Close this "
+                "", "Fix the cause: the machine, where the lines above name it, and else the test. Remove the test if another one checks the same. Running it again until it passes is no fix. Close this "
                     "issue with the fix: it is opened again if the test fails like this after that."])
             made = call("POST", "issues", {"title": title(name), "body": body})
             done.append("%s: opened #%d" % (name, made["number"]))
