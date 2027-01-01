@@ -1,0 +1,49 @@
+# Claude Haiku reads every pull request that isn't a draft and keeps one comment on it with the bugs it finds:
+# .github/pr-review/review.py says how, project.md beside it what this project is. Extra eyes, not a gate: a finding
+# fails nothing. The check fails only when there is no review, or a part has none, so that can't be mistaken for
+# "No findings". Needs the repository secret HAIKU_REVIEW_KEY, an Anthropic API key.
+#
+# pull_request_target takes this file, the script and project.md from main. No code from the pull request is run: its
+# files are only read, to look things up in. The repository is public, so pull requests from forks get no review:
+# anyone could spend the key's money.
+# ci-check: allow unrelated: it runs no tests, and every change gets a review
+name: Code review
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+          sparse-checkout: .github/pr-review
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          persist-credentials: false
+      - name: Review
+        env:
+          HAIKU_REVIEW_KEY: ${{ secrets.HAIKU_REVIEW_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_DIR: ${{ github.workspace }}/pr
+        run: python3 main/.github/pr-review/review.py
